@@ -1,0 +1,46 @@
+\chapter{Datos y representación}
+\label{chap:data_representation}
+
+\section{Caso de estudio inicial}
+
+Para las primeras pruebas se ha elegido el conjunto de datos
+\textit{The Annotated Mozart Sonatas}. Incluye partituras y análisis
+armónicos de las 18 sonatas para piano de Mozart \citep{hentschel2021}.
+La preparación se ha probado con el primer movimiento de la Sonata K.~279,
+identificado como \texttt{K279-1}.
+
+Los archivos descargados contienen tablas con información sobre las
+notas, los acordes de referencia y los compases. Al preparar los datos,
+se distinguirán las notas que servirán de entrada al modelo de los
+acordes con los que se compararán sus predicciones.
+
+\section{Representación mediante el Tonnetz}
+
+El grafo construido tiene doce nodos, uno por cada nota de la escala
+cromática. Las notas que solo difieren en la octava se agrupan en un
+mismo nodo, al igual que las grafías enarmónicas. Las conexiones
+corresponden a terceras menores, terceras mayores y quintas justas, y
+pueden recorrerse en ambos sentidos \citep{catanzaro2011}.
+
+La pieza se divide en intervalos delimitados por el inicio o el final
+de alguna nota. Cada estado guarda su instante de inicio, su duración
+y doce valores binarios que indican qué nodos están activos. Los
+tiempos se expresan en unidades de negra y se leen como fracciones
+exactas.
+
+Si varias notas corresponden al mismo nodo, este permanece activo
+hasta que terminan todas. Los segmentos unidos por una ligadura de
+prolongación mantienen la actividad del nodo al pasar de uno a otro.
+Las notas de adorno se guardan en estados de duración cero, junto con
+las notas sostenidas que están activas en ese instante. Las que
+coinciden en el mismo instante se agrupan según el tiempo indicado
+en la tabla.
+
+La secuencia comienza en la posición cero y termina al finalizar la
+última nota. Los silencios dentro de ese tramo tienen todos los nodos
+inactivos. Las repeticiones se conservan como aparecen en la partitura.
+Aún falta asociar estos estados con los acordes que el modelo deberá
+predecir.
+
+\section{Acordes de referencia y partición de los datos}
+% Document chord decoding, the selected vocabulary and piece-level splits.

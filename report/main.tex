@@ -1,0 +1,42 @@
+\documentclass[12pt,a4paper,twoside]{book}
+
+\def\release{1}
+\usepackage{TeXiS/TeXiS}
+\usepackage{etoolbox}
+\input{metadata}
+\setlength{\headheight}{15pt}
+
+\hypersetup{
+  pdftitle={\reportTitleEs},
+  pdfauthor={\reportAuthor},
+  pdfsubject={Predicción de acordes y explicabilidad con grafos del Tonnetz}
+}
+
+\begin{document}
+\frontmatter
+\pagestyle{empty}
+\input{frontmatter/cover}
+\input{frontmatter/summary}
+\begin{otherlanguage}{english}
+\input{frontmatter/abstract}
+\end{otherlanguage}
+\input{TeXiS/TeXiS_toc}
+
+\mainmatter
+\pagestyle{fancy}
+\restauraCabecera
+\input{sections/introduction}
+\input{sections/related_work}
+\input{sections/data_representation}
+\input{sections/implementation}
+\input{sections/experiments_results}
+\input{sections/conclusions}
+
+\begin{otherlanguage}{english}
+\input{sections/introduction_en}
+\input{sections/conclusions_en}
+\end{otherlanguage}
+
+\setBibFiles{references}
+\makeBib
+\end{document}

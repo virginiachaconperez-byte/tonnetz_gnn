@@ -1,0 +1,74 @@
+\chapter*{Introduction}
+\markboth{Introduction}{Introduction}
+\label{chap:introduction_en}
+\addcontentsline{toc}{chapter}{Introduction}
+
+\section*{Context and motivation}
+
+Predicting the next chord in a musical passage requires considering the
+music that precedes it. The sequence provides context for analysing
+relationships between chords. This project focuses on that prediction
+task and studies how to represent harmonic relationships between the
+notes supplied to the model.
+
+The Tonnetz relates notes through major thirds, minor thirds and perfect
+fifths. In a graph, these relationships correspond to connections between
+nodes \citep{catanzaro2011}. A neural network using this graph starts
+with a predefined musical structure. The study will examine whether this
+structure improves predictions compared with models receiving the same
+notes without using Tonnetz connections.
+
+The analysis will also cover explanations of the predictions. An
+explanation should identify which parts of the input influence the
+model's response. This will be assessed by modifying the highlighted
+elements, examining how much the explanation changes under small
+variations and counting the elements it highlights. Evaluation criteria
+will be developed with reference to GraphFramEx and Quantus
+\citep{amara2022,hedstrom2023}.
+
+\section*{Objective and research questions}
+
+The study will assess the usefulness of the Tonnetz for predicting
+the next chord and the quality of the model's explanations.
+Two questions will guide the study:
+
+\begin{enumerate}
+  \item How does using Tonnetz connections affect the performance of a
+  next-chord prediction model?
+  \item To what extent do explanations reflect model behaviour and remain
+  stable under small input changes?
+\end{enumerate}
+
+Predictions will be evaluated by comparing the predicted chord's root
+and type with those of the reference chord. Explanations will be assessed
+for faithfulness, stability and complexity. The experimental design will
+specify how each criterion is applied.
+
+\section*{Approach and work plan}
+
+The data will describe the notes in each passage and include its
+reference chords. The study will begin with \textit{The Annotated
+Mozart Sonatas} dataset \citep{hentschel2021}. Data preparation will
+determine which passages are used, which chords the model can predict
+and the temporal unit used to represent the music.
+
+The proposed model combines a graph neural network with a GRU. The graph
+network will process notes on a fixed Tonnetz graph. The GRU will use
+representations of the preceding sequence to predict the next chord.
+Notes differing only in octave will be grouped in the same representation,
+without distinguishing inversions. The model will receive no explicit
+key label.
+
+Development will begin with preparing the data and converting it into
+the model's input format. Baseline models and the proposed model will then be
+implemented. All will receive the same musical features and be trained
+under comparable conditions. Evaluation pieces will be separate from
+training pieces. The final stage will evaluate explanations and analyse
+the results.
+
+\section*{Report structure}
+
+After this introduction, the report presents the theoretical foundations and related work.
+The following chapters describe the data, musical representation and
+implementation. The final part covers the experiments and discussion
+of their results, followed by the conclusions.

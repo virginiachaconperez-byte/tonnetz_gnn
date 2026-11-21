@@ -125,6 +125,8 @@ TonnetzGNN/
 ├── .github/
 │   └── workflows/
 │       └── windows-tests.yml
+├── .vscode/
+│   └── settings.json
 ├── pyproject.toml
 ├── configs/
 │   └── pilot.toml
@@ -154,6 +156,12 @@ TonnetzGNN/
 ├── outputs/
 └── report/
     ├── README.md
+    ├── main.tex
+    ├── metadata.tex
+    ├── references.bib
+    ├── .latexmkrc
+    ├── TeXiS/
+    ├── frontmatter/
     ├── figures/
     └── sections/
 ```
@@ -169,6 +177,7 @@ and licensing information.
 
 - [Project proposal in English](docs/proposal-en.md)
 - [Project proposal in Spanish](docs/proposal-es.md)
+- [Report sources and build instructions](report/README.md)
 
 ## License
 

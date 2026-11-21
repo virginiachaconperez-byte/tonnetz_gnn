@@ -1,0 +1,74 @@
+\chapter{Introducción}
+\label{chap:introduction}
+
+\section{Contexto y motivación}
+
+Predecir el siguiente acorde de un fragmento musical exige tener en cuenta
+la música que lo precede. El contexto de la secuencia permite analizar
+las relaciones entre los acordes. Este trabajo se centra en esa predicción
+y estudia cómo representar las relaciones armónicas entre las notas que
+recibe el modelo.
+
+El Tonnetz relaciona las notas a través de terceras mayores, terceras
+menores y quintas justas. En un grafo, estas relaciones corresponden a
+conexiones entre nodos \citep{catanzaro2011}. Una red neuronal que utilice
+ese grafo partirá de una estructura musical definida de antemano. El
+trabajo estudiará si esta estructura mejora las predicciones respecto a
+modelos que reciben las mismas notas sin usar las conexiones del Tonnetz.
+
+El análisis también incluirá las explicaciones de las predicciones. Una
+explicación debería señalar qué parte de la entrada influye en la
+respuesta del modelo. Para evaluarla, se comprobará qué ocurre al
+modificar los elementos señalados, cómo cambia la explicación ante
+pequeñas variaciones y cuántos elementos destaca. Los criterios de evaluación
+se definirán tomando como referencia GraphFramEx y Quantus
+\citep{amara2022,hedstrom2023}.
+
+\section{Objetivo y preguntas de investigación}
+
+El trabajo evaluará la utilidad del Tonnetz para predecir el siguiente
+acorde y la calidad de las explicaciones del modelo. Dos preguntas
+guiarán el estudio:
+
+\begin{enumerate}
+  \item ¿Cómo afecta el uso de las conexiones del Tonnetz al rendimiento
+  de un modelo que predice el siguiente acorde?
+  \item ¿Hasta qué punto las explicaciones reflejan el comportamiento del
+  modelo y se mantienen estables ante pequeños cambios en la entrada?
+\end{enumerate}
+
+Para evaluar las predicciones, se compararán la nota fundamental y el tipo
+del acorde predicho con los del acorde de referencia. En las explicaciones
+se medirán la fidelidad, la estabilidad y la complejidad. El diseño
+experimental concretará cómo se aplicará cada criterio.
+
+\section{Enfoque y plan de trabajo}
+
+Los datos describirán las notas de cada fragmento e incluirán sus acordes
+de referencia. El estudio comenzará con el conjunto de datos
+\textit{The Annotated Mozart Sonatas} \citep{hentschel2021}. Durante la
+preparación se decidirá qué fragmentos se utilizarán, qué acordes podrá
+predecir el modelo y con qué unidad temporal se representará la música.
+
+El modelo propuesto combina una red neuronal sobre grafos con una GRU.
+La red procesará las notas sobre un grafo fijo del Tonnetz. La GRU
+utilizará las representaciones de la secuencia anterior para predecir el
+siguiente acorde. Las notas que solo difieran en la octava se agruparán
+en la misma representación, sin distinguir inversiones. El modelo no
+recibirá una etiqueta explícita de tonalidad.
+
+El desarrollo empezará por preparar los datos y convertirlos al formato
+de entrada del modelo. Después se implementarán los modelos de
+referencia y el modelo propuesto. Todos recibirán las mismas
+características musicales y se entrenarán en condiciones comparables.
+Las piezas usadas para evaluar serán distintas de las de entrenamiento.
+La última etapa consistirá en evaluar las explicaciones y analizar los
+resultados.
+
+\section{Organización de la memoria}
+
+Tras esta introducción, la memoria presenta los fundamentos teóricos y los trabajos
+relacionados. Los capítulos siguientes describen los datos, la
+representación musical y la implementación. El último bloque recoge los
+experimentos y la discusión de sus resultados, seguidos de las
+conclusiones.

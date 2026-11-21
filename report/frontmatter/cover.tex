@@ -1,0 +1,42 @@
+% Configure the supplied template's cover.
+\tituloPortada{\reportTitleEs}
+\tituloPortadaEng{\reportTitleEn}
+\autorPortada{\reportAuthor}
+\directorPortada{\reportSupervisor}
+\fechaPublicacion{\reportSubmissionDate}
+\imagenPortada{figures/crest}
+\escalaImagenPortada{.2}
+\tipoDocumento{Trabajo de Fin de Grado}
+\institucion{%
+  \reportDegree\\[0.2em]
+  Facultad de Informática\\[0.2em]
+  Universidad Complutense de Madrid
+}
+\textoPrimerSubtituloPortada{\textbf{Trabajo de Fin de Grado}}
+\textoSegundoSubtituloPortada{%
+  \textbf{Curso académico:} \reportAcademicYear\\[0.2em]
+  \reportExaminationPeriod
+}
+
+% Use the confirmed academic year instead of the template's calendar-year default.
+\patchcmd{\makeCover}
+  {Curso \thelastyear--\the\year}
+  {Curso \reportAcademicYear}
+  {}
+  {\PackageError{report}{Unable to set the cover academic year}{Check the template cover definition.}}
+
+% Omit the optional co-supervisor fields; only one supervisor was provided.
+\patchcmd{\makeCover}
+  {{\Large \bfseries Colaborador}\\
+   \textbf{\colaboradorPortadaVal}\\[0.5cm]}
+  {}
+  {}
+  {\PackageError{report}{Unable to omit the first co-supervisor field}{Check the template cover definition.}}
+\patchcmd{\makeCover}
+  {{\Large \bfseries Colaborador}\\
+   \textbf{\colaboradorPortadaVal}\\[0.3cm]}
+  {}
+  {}
+  {\PackageError{report}{Unable to omit the second co-supervisor field}{Check the template cover definition.}}
+
+\makeCover

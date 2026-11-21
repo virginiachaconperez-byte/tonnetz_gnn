@@ -1,0 +1,38 @@
+\chapter{Implementación}
+\label{chap:implementation}
+
+\section{Componentes disponibles}
+
+El código está organizado en un paquete de Python. Incluye la
+construcción del grafo del Tonnetz, la lectura de notas y su conversión
+en una secuencia de estados. Pydantic valida las configuraciones
+en formato TOML, que se pueden guardar en JSON para registrar los
+parámetros.
+
+Las pruebas del grafo comprueban sus conexiones con acordes conocidos
+y verifican que se conservan al transponer las notas. También revisan
+el comando de validación de configuraciones: debe informar de los
+errores de entrada sin crear archivos de salida y evitar que se
+sobrescriba una configuración ya guardada.
+
+\section{Preparación de los datos}
+
+El comando \texttt{scripts/prepare\_data.py} lee la pieza indicada en la
+configuración y guarda el grafo, los estados y los parámetros en un
+archivo JSON. Los archivos originales se conservan y el comando
+rechaza sobrescribir un resultado existente.
+
+La preparación de \texttt{K279-1} transforma 2050 filas de notas en
+1504 estados del Tonnetz. Estas cifras describen la conversión de la
+pieza; todavía no hay resultados de predicción.
+
+Las pruebas de preparación utilizan un ejemplo pequeño creado para
+comprobar los tiempos, los silencios y las notas de adorno. También
+verifican que las notas solapadas mantienen activo el mismo nodo y
+que una entrada incorrecta no genera un archivo de salida.
+
+\section{Modelos y entrenamiento}
+% Describe implemented models, their parameters and the training procedure.
+
+\section{Obtención de las explicaciones}
+% Describe the selected explanation method and its implementation.
