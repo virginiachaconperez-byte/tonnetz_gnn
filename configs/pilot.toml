@@ -1,4 +1,5 @@
-# Example settings. Context length is provisional until input sampling is defined.
+# Example settings. Context length is provisional until prediction windows are defined.
 dataset_path = "data/raw/dcml-mozart"
+piece = "K279-1"
 seed = 42
 context_length = 8

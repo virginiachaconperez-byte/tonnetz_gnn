@@ -9,7 +9,10 @@ import tomllib
 import unittest
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
-VALID_TOML = 'dataset_path = "data/raw/dcml-mozart"\nseed = 42\ncontext_length = 8\n'
+VALID_TOML = (
+    'dataset_path = "data/raw/dcml-mozart"\npiece = "K279-1"\n'
+    'seed = 42\ncontext_length = 8\n'
+)
 
 
 class ConfigTests(unittest.TestCase):
@@ -24,7 +27,7 @@ class ConfigTests(unittest.TestCase):
             "--config", str(self.input), "--output", str(self.output),
         ]
 
-    def test_command_records_example_settings_and_protects_existing_snapshot(self):
+    def test_config_snapshot(self):
         content = (PROJECT_ROOT / "configs/pilot.toml").read_text(encoding="utf-8")
         self.input.write_text(content, encoding="utf-8")
         result = subprocess.run(self.command, cwd=self.root, capture_output=True, text=True)
@@ -39,10 +42,12 @@ class ConfigTests(unittest.TestCase):
         self.assertNotIn("Traceback", result.stderr)
         self.assertEqual(self.output.read_bytes(), snapshot)
 
-    def test_command_reports_invalid_inputs_without_creating_output(self):
+    def test_invalid_configs(self):
         cases = {
             "unknown setting": VALID_TOML + "context_lenght = 8\n",
             "missing setting": VALID_TOML.replace("context_length = 8\n", ""),
+            "missing piece": VALID_TOML.replace('piece = "K279-1"\n', ""),
+            "invalid piece": VALID_TOML.replace("K279-1", "../K279-1"),
             "zero context length": VALID_TOML.replace("context_length = 8", "context_length = 0"),
             "negative seed": VALID_TOML.replace("seed = 42", "seed = -1"),
             "wrong seed type": VALID_TOML.replace("seed = 42", 'seed = "42"'),
@@ -52,14 +57,15 @@ class ConfigTests(unittest.TestCase):
         }
         for name, content in cases.items():
             with self.subTest(case=name):
-                if content is None:
-                    self.input.unlink(missing_ok=True)
-                else:
-                    self.input.write_text(content, encoding="utf-8")
-                result = subprocess.run(
-                    self.command, cwd=self.root, capture_output=True, text=True
-                )
-                self.assertNotEqual(result.returncode, 0)
-                self.assertTrue(result.stderr.strip())
-                self.assertNotIn("Traceback", result.stderr)
-                self.assertFalse(self.output.parent.exists())
+                self.assert_rejected(content)
+
+    def assert_rejected(self, content):
+        if content is None:
+            self.input.unlink(missing_ok=True)
+        else:
+            self.input.write_text(content, encoding="utf-8")
+        result = subprocess.run(self.command, cwd=self.root, capture_output=True, text=True)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertTrue(result.stderr.strip())
+        self.assertNotIn("Traceback", result.stderr)
+        self.assertFalse(self.output.parent.exists())

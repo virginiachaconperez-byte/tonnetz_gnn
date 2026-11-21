@@ -37,9 +37,32 @@ Use `harmonies/` for the reference chord labels. When preparing the data:
 - Interpret chord labels using their musical key; they are not absolute note numbers.
 - Keep note and harmony tables consistent when handling repeated sections.
 - Keep the actual notes separate from the reference chords. Grace notes and tied
-  notes also need handling during conversion.
+  notes are represented using the timing convention below.
 
-Data preparation and dataset tests are not implemented yet.
+## Prepared representation
+
+`scripts/prepare_data.py` uses the dataset path and piece in the experiment
+configuration. Relative dataset paths are resolved from the working directory.
+It reads the note table and saves a JSON file in `data/processed/`.
+The note reader keeps the table's row order and reads onset and duration as
+exact fractions in quarter-note units. It preserves grace notes and tie markers.
+
+Prepared states are ordered by score time, with a boundary at each note start
+or end. Each has an onset, duration and twelve binary node values, from C to B.
+Notes are active from their onset up to, but not including, their end.
+Overlapping notes in the same pitch class keep that node active until all have
+ended. Tied segments meeting at a boundary remain continuously active.
+
+Zero-duration notes, including grace notes, are grouped by onset in snapshots
+with duration 0. These snapshots include the sustained notes active at that
+position and come before any positive-duration state at the same onset.
+Their timing follows the table; no performance duration or order within a group
+is inferred.
+
+The timeline starts at score position 0 and ends at the last note end, including
+zero-duration notes. Rests inside this span have all nodes inactive. Repeated
+sections remain as written in the score. Reference chord labels are not part
+of these inputs; alignment with prediction targets is still pending.
 
 ## Licence and attribution
 

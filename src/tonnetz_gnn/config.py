@@ -12,6 +12,7 @@ class ExperimentConfig(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
 
     dataset_path: str = Field(min_length=1, pattern=r"\S")
+    piece: str = Field(min_length=1, pattern=r"^[A-Za-z0-9_-]+$")
     seed: int = Field(ge=0)
     context_length: int = Field(gt=0)
 

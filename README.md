@@ -4,8 +4,9 @@ A project studying whether harmonic relationships represented by the Tonnetz
 can improve next-chord prediction with graph neural networks. It also evaluates
 explanations of the model's predictions.
 
-The project is in early development. The Tonnetz graph, configuration validation,
-and their tests are available. Data preparation and experiments are not implemented yet.
+The project is in early development. It can read score notes and prepare them
+as timed signals on the Tonnetz, with tests. Chord-target alignment, prediction
+models and explanation experiments are not implemented yet.
 
 ## Installation
 
@@ -39,8 +40,8 @@ The last command should print the path to `src/tonnetz_gnn/__init__.py`.
 
 ## Configuration
 
-`configs/pilot.toml` records the dataset location, seed, and context length.
-The example context length is provisional until input sampling is defined.
+`configs/pilot.toml` records the dataset location, piece, seed and context length.
+The example context length is provisional until prediction windows are defined.
 
 From the project root, after installation, on macOS or Linux:
 
@@ -56,6 +57,46 @@ On Windows, using PowerShell:
 
 This validates the settings and saves a JSON snapshot. Existing snapshots are
 not overwritten; use a new output filename for another run.
+
+## Note inspection
+
+Download the pilot dataset using the [dataset instructions](data/README.md),
+then read the first piece's notes and timing.
+
+On macOS or Linux:
+
+```sh
+python scripts/inspect_notes.py --notes data/raw/dcml-mozart/notes/K279-1.notes.tsv
+```
+
+On Windows, using PowerShell:
+
+```powershell
+.\.venv\Scripts\python.exe scripts/inspect_notes.py --notes data/raw/dcml-mozart/notes/K279-1.notes.tsv
+```
+
+The command reports note counts and score timing.
+
+## Data preparation
+
+After downloading the dataset, prepare the piece selected in `configs/pilot.toml`.
+
+On macOS or Linux:
+
+```sh
+python scripts/prepare_data.py --config configs/pilot.toml --output data/processed/K279-1.json
+```
+
+On Windows, using PowerShell:
+
+```powershell
+.\.venv\Scripts\python.exe scripts/prepare_data.py --config configs/pilot.toml --output data/processed/K279-1.json
+```
+
+The JSON contains the configuration, Tonnetz graph and timed node activity.
+States follow note starts and ends. Grace notes are retained as snapshots with
+duration 0. See [representation details](data/README.md) for the timing convention.
+Source files are unchanged, and an existing output is not overwritten.
 
 ## Tests
 
@@ -88,6 +129,8 @@ TonnetzGNN/
 ├── configs/
 │   └── pilot.toml
 ├── scripts/
+│   ├── inspect_notes.py
+│   ├── prepare_data.py
 │   └── validate_config.py
 ├── docs/
 │   ├── proposal-en.md
@@ -98,9 +141,13 @@ TonnetzGNN/
 │       ├── config.py
 │       └── data/
 │           ├── __init__.py
+│           ├── notes.py
+│           ├── states.py
 │           └── tonnetz.py
 ├── tests/
 │   ├── test_config.py
+│   ├── test_notes.py
+│   ├── test_prepare_data.py
 │   └── test_tonnetz.py
 ├── data/
 │   └── README.md
