@@ -297,7 +297,9 @@ still selected on the held-out fold, so its scores may be slightly optimistic.
 
 `scripts/explain.py` explains the validation predictions of every checkpoint
 from the cross-validation run. Each explanation gives one score to every
-sounding tone of every earlier chord, combining its tone and root flags. The
+sounding tone of every earlier chord, combining its tone and root flags. A
+root replaced by a non-chord tone, as in `I6(2)`, also gets a score because
+the model still receives its root flag; "tones" below include these. The
 scores come from integrated gradients of the predicted chord's log
 probability, using 256 steps from a baseline that silences all tones and roots
 but keeps chord types and durations. Their sum matches the change in log
@@ -320,19 +322,38 @@ predictions that move with the input.
 On macOS or Linux:
 
 ```sh
-python scripts/explain.py --runs outputs/cross-validation-60-epochs --output outputs/explanations-cross-validation
+python scripts/explain.py --runs outputs/cross-validation-60-epochs --output outputs/explanations-cross-validation-roots
 ```
 
 On Windows, using PowerShell:
 
 ```powershell
-.\.venv\Scripts\python.exe scripts/explain.py --runs outputs/cross-validation-60-epochs --output outputs/explanations-cross-validation
+.\.venv\Scripts\python.exe scripts/explain.py --runs outputs/cross-validation-60-epochs --output outputs/explanations-cross-validation-roots
 ```
 
 Each run's `explanations.json` records the settings and mean measures over
 its validation examples. `summary.json` averages seeds within each fold, then
 reports means and standard deviations across folds, with the paired
 Tonnetz-minus-independent-node differences.
+
+`scripts/plot_explanation.py` draws one prediction's explanations for the
+three models as a TikZ figure for the report. The example is chosen by a fixed
+rule: in fold 5 with seed 1, the first K283-1 validation example with eight
+earlier chords that all three models predict correctly. Blue tones favor the
+predicted chord and red tones count against it; each panel is scaled by its
+largest absolute score. On macOS or Linux:
+
+```sh
+python scripts/plot_explanation.py --runs outputs/cross-validation-60-epochs --output report/figures/explanation-example.tex
+```
+
+On Windows, using PowerShell:
+
+```powershell
+.\.venv\Scripts\python.exe scripts/plot_explanation.py --runs outputs/cross-validation-60-epochs --output report/figures/explanation-example.tex
+```
+
+The script refuses to replace an existing figure; delete it first to redraw.
 
 ## Tests
 
@@ -377,6 +398,7 @@ TonnetzGNN/
 │   ├── evaluate.py
 │   ├── explain.py
 │   ├── inspect_notes.py
+│   ├── plot_explanation.py
 │   ├── prepare_data.py
 │   ├── prepare_dataset.py
 │   ├── train.py

@@ -344,14 +344,14 @@ media, 26 notas en sus acordes anteriores.
     & \multicolumn{2}{c}{Fidelidad positiva} & \multicolumn{2}{c}{Fidelidad negativa} \\
     Modelo & Explicación & Azar & Explicación & Azar \\
     \hline
-    GRU directa & 0{,}382 & 0{,}102 & 0{,}047 & 0{,}345 \\
-    Tonnetz y GRU & 0{,}406 & 0{,}133 & 0{,}092 & 0{,}376 \\
-    Nodos aislados y GRU & 0{,}397 & 0{,}132 & 0{,}086 & 0{,}359 \\
+    GRU directa & 0{,}382 & 0{,}102 & 0{,}046 & 0{,}345 \\
+    Tonnetz y GRU & 0{,}407 & 0{,}133 & 0{,}091 & 0{,}376 \\
+    Nodos aislados y GRU & 0{,}397 & 0{,}132 & 0{,}085 & 0{,}359 \\
     \hline
   \end{tabular}
   \caption{Pérdida media de probabilidad del acorde predicho. Media de
   los cinco grupos de validación; en cada grupo se promedian las cinco
-  semillas. Las desviaciones entre grupos no superan 0{,}024.}
+  semillas. Las desviaciones entre grupos no superan 0{,}025.}
   \label{tab:explanation_fidelity}
 \end{table}
 
@@ -363,7 +363,7 @@ media, 26 notas en sus acordes anteriores.
     \hline
     GRU directa & 12{,}7 (49{,}0\,\%) & 0{,}48 $\pm$ 0{,}03 & 75{,}6 \\
     Tonnetz y GRU & 12{,}2 (46{,}9\,\%) & 0{,}37 $\pm$ 0{,}04 & 73{,}9 \\
-    Nodos aislados y GRU & 12{,}2 (47{,}2\,\%) & 0{,}36 $\pm$ 0{,}03 & 72{,}7 \\
+    Nodos aislados y GRU & 12{,}3 (47{,}2\,\%) & 0{,}36 $\pm$ 0{,}03 & 72{,}7 \\
     \hline
   \end{tabular}
   \caption{Complejidad y estabilidad. La complejidad se da en notas y
@@ -389,10 +389,35 @@ la más estable.
 
 Entre el modelo con Tonnetz y la variante sin comunicación no hay
 diferencias claras. Por pares, la diferencia de estabilidad es de
-0{,}013, con una desviación de 0{,}061 entre grupos, y la de
+0{,}013, con una desviación de 0{,}060 entre grupos, y la de
 complejidad no llega a una nota. La única diferencia con el mismo signo
 en los cinco grupos es la proporción de predicciones que se transportan
 con la entrada, 1{,}2 puntos mayor con el Tonnetz.
+
+La figura~\ref{fig:explanation_example} muestra las explicaciones de los
+tres modelos para un mismo ejemplo. El ejemplo se eligió con una regla
+fijada antes de ver las atribuciones: el primero de \texttt{K283-1}, en
+el grupo 5 y con la semilla 1, que tiene ocho acordes anteriores y que
+los tres modelos predicen bien. El objetivo es la tónica, sol mayor
+(\texttt{I}), tras el acorde \texttt{V43}. En los tres modelos, las
+notas de ese último acorde (do, re, fa sostenido y la, la séptima de
+dominante de sol) son las que más empujan hacia la predicción. Los
+modelos difieren en los acordes anteriores. El modelo con Tonnetz da
+peso negativo a algunas notas que los otros dos tratan como apoyo,
+como el sol y el si de \texttt{I6}.
+
+\begin{figure}[htbp]
+  \centering
+  \resizebox{\textwidth}{!}{\input{figures/explanation-example.tex}}
+  \caption{Gradientes integrados para la predicción de \texttt{I} en la
+  negra 20 de \texttt{K283-1}, contada desde el inicio de la partitura. Cada fila es
+  uno de los ocho acordes anteriores, del más antiguo al más reciente;
+  cada columna, una clase de altura. Solo se colorean las notas que
+  suenan. El azul indica que la nota favorece el acorde predicho y el
+  rojo que lo desfavorece. Cada panel se escala por su mayor valor
+  absoluto.}
+  \label{fig:explanation_example}
+\end{figure}
 
 \clearpage
 \section{Discusión y limitaciones}

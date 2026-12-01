@@ -1,10 +1,34 @@
 \chapter{Fundamentos y trabajos relacionados}
 \label{chap:related_work}
 
-\noindent\textit{Borrador. Falta el apartado sobre el Tonnetz.}
+\noindent\textit{Borrador.}
 
 \section{Representación de las relaciones armónicas y Tonnetz}
-% Explain the chosen Tonnetz and its relationship to musical harmony.
+
+El Tonnetz organiza las alturas según los intervalos que las separan.
+En su forma clásica, cada nota se une a las que están a una quinta
+justa, a una tercera mayor y a una tercera menor de distancia
+\citep{catanzaro2011}. Si no se distinguen octavas ni enarmonías, quedan
+doce clases de altura y cada una tiene seis vecinas: las que están a
+esos tres intervalos por arriba y por abajo. Do, por ejemplo, se une a
+sol y fa por quintas, a mi y la bemol por terceras mayores y a mi bemol
+y la por terceras menores.
+
+Esta disposición tiene una lectura armónica directa. Una quinta, una
+tercera mayor y una tercera menor cierran un triángulo, y esos
+triángulos son las tríadas mayores y menores: do, mi y sol forman uno;
+do, mi bemol y sol, otro. Dos triángulos con un lado común comparten dos
+notas, como do mayor y la menor, o do mayor y do menor. Así, los
+acordes que se encadenan moviendo una sola voz quedan cerca en el
+grafo, aunque sus tonalidades estén alejadas en el círculo de quintas,
+como ocurre con do mayor y do menor.
+
+Catanzaro describe una familia de Tonnetze generalizados, construidos
+con otros intervalos \citep{catanzaro2011}. Este trabajo usa solo el
+clásico. Sus doce nodos y sus conexiones se fijan de antemano y no se
+aprenden: la pregunta es si esa estructura conocida ayuda a predecir el
+siguiente acorde cuando un modelo combina la información de cada nota
+con la de sus vecinas.
 
 \section{Redes neuronales sobre grafos y modelos de secuencias}
 
