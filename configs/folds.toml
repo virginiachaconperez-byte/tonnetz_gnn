@@ -1,0 +1,15 @@
+# Fixed before the first cross-validation run. The first movements of the
+# 17 sonatas other than K284 are listed in catalogue order and dealt
+# round-robin into five folds. Each fold is held out once for validation;
+# the other four folds are used for training. K284-1 is prepared as the
+# test split but is never evaluated by this comparison.
+test_pieces = ["K284-1"]
+# The original eight types plus all other types found in these movements.
+chord_types = ["M", "m", "o", "Mm7", "mm7", "o7", "%7", "Ger", "MM7", "It", "+7", "+", "Fr"]
+folds = [
+    ["K279-1", "K309-1", "K332-1", "K570-1"],
+    ["K280-1", "K310-1", "K333-1", "K576-1"],
+    ["K281-1", "K311-1", "K457-1"],
+    ["K282-1", "K330-1", "K533-1"],
+    ["K283-1", "K331-1", "K545-1"],
+]
