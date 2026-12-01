@@ -1,17 +1,476 @@
 \chapter{Experimentos, resultados y discusión}
 \label{chap:experiments_results}
 
-\noindent\textit{Los experimentos aún no se han realizado. Este capítulo
-describirá el procedimiento y presentará los resultados.}
+\noindent\textit{Resultados preliminares con entradas de notas y de acordes,
+y una primera comparación con el Tonnetz, repetida con cinco semillas y en validación cruzada.}
 
 \section{Diseño experimental}
-% Record datasets, splits, model settings, seeds and comparison conditions.
+
+La prueba utiliza los primeros movimientos de cinco sonatas de Mozart.
+Los conjuntos de entrenamiento, validación y evaluación contienen
+644, 294 y 318 ejemplos, respectivamente. Cada sonata aparece en un
+único conjunto.
+
+La configuración \texttt{configs/baseline.toml} fija la semilla 42,
+un contexto de hasta ocho estados, una GRU de 32 unidades y lotes de
+32 ejemplos. El entrenamiento recorre los datos durante 20 épocas,
+con una tasa de aprendizaje de 0{,}001. La ejecución se ha realizado
+con Python 3.12.14 y PyTorch 2.15.0 en CPU.
+
+El modelo seleccionado corresponde a la época 3, cuya pérdida
+logarítmica en validación es 3{,}9845. Las métricas de evaluación se
+calculan después de esa selección.
 
 \section{Evaluación de la predicción}
-% Report accuracy, top-3 accuracy, log loss and chord-note agreement.
+
+Una predicción cuenta como correcta cuando coinciden la fundamental
+y el tipo de acorde de referencia. La comparación por frecuencia
+utiliza únicamente los recuentos del entrenamiento. Para calcular su
+pérdida logarítmica se añade una unidad al recuento de cada clase.
+
+\begin{table}[htbp]
+  \centering
+  \begin{tabular}{lrrr}
+    \hline
+    Modelo & Acierto (\%) & Top-3 (\%) & Pérdida logarítmica \\
+    \hline
+    GRU & 0{,}00 & 0{,}31 & 4{,}695 \\
+    Frecuencia & 0{,}00 & 6{,}60 & 4{,}938 \\
+    \hline
+  \end{tabular}
+  \caption{Resultados preliminares en \texttt{K284-1}, con 318 ejemplos.}
+  \label{tab:first_baseline}
+\end{table}
+
+\section{Prueba con acordes anteriores}
+
+La configuración \texttt{configs/chord-baseline.toml} mantiene las
+piezas, los objetivos, la semilla y los parámetros de entrenamiento.
+La entrada contiene hasta ocho acordes anteriores. El modelo elegido
+corresponde a la época 20, con una pérdida logarítmica de 3{,}6682
+en validación.
+
+\begin{table}[htbp]
+  \centering
+  \begin{tabular}{lrrr}
+    \hline
+    Modelo & Acierto (\%) & Top-3 (\%) & Pérdida logarítmica \\
+    \hline
+    GRU con acordes & 4{,}09 & 7{,}55 & 4{,}868 \\
+    Transiciones & 5{,}97 & 17{,}61 & 4{,}650 \\
+    Frecuencia & 0{,}00 & 6{,}60 & 4{,}938 \\
+    \hline
+  \end{tabular}
+  \caption{Predicción desde acordes anteriores en los mismos 318 objetivos.}
+  \label{tab:chord_baseline}
+\end{table}
+
+Esta GRU predice siete combinaciones distintas de fundamental y
+tipo. Sol y do mayores siguen concentrando 272 de las 318 respuestas.
+La referencia de transiciones obtiene mejores resultados que la
+GRU en las tres métricas. En 80 ejemplos, el acorde anterior no
+aparece en los pares utilizados para entrenar esa referencia.
+
+\section{Entrenamiento con transposición}
+
+La configuración \texttt{configs/chord-transposed.toml} genera doce
+copias de cada uno de los 644 ejemplos, con desplazamientos de cero
+a once semitonos. El entrenamiento utiliza 7728 ejemplos relacionados.
+Las piezas de validación y evaluación mantienen sus notas y etiquetas
+originales.
+
+El tamaño de lote pasa de 32 a 384. Así, ambas GRU realizan 420
+actualizaciones durante 20 épocas. Se mantienen la semilla, el
+contexto, la arquitectura y la tasa de aprendizaje. Los dos modelos
+guardados corresponden a la época 20, seleccionada por su pérdida
+en validación.
+
+\begin{table}[htbp]
+  \centering
+  \begin{tabular}{lrrr}
+    \hline
+    Modelo & Acierto (\%) & Top-3 (\%) & Pérdida logarítmica \\
+    \hline
+    GRU original & 22{,}45 & 29{,}59 & 3{,}668 \\
+    GRU con transposición & 37{,}76 & 56{,}80 & 2{,}591 \\
+    Transiciones originales & 20{,}41 & 28{,}91 & 4{,}048 \\
+    Transiciones con transposición & 34{,}69 & 46{,}94 & 3{,}007 \\
+    \hline
+  \end{tabular}
+  \caption{Comparación en los 294 ejemplos de validación de \texttt{K283-1}.}
+  \label{tab:training_transposition}
+\end{table}
+
+En esta prueba, la transposición mejora las tres métricas de ambos
+modelos. Los objetivos de validación con una combinación de fundamental
+y tipo ausente del entrenamiento pasan de 28 a 2. Los dos restantes
+son acordes semidisminuidos, cuyo tipo \texttt{\%7} no aparece en los
+ejemplos originales de entrenamiento.
+
+Estos resultados se utilizan para comparar configuraciones. No se
+ha evaluado el modelo con transposición en \texttt{K284-1}.
+Esta pieza ya se ha utilizado en las pruebas anteriores; las
+ejecuciones descritas tienen carácter exploratorio.
+
+\section{Comparación con el Tonnetz}
+
+Se han entrenado el modelo con conexiones del Tonnetz y la variante
+sin comunicación entre nodos. Ambos utilizan los mismos datos,
+transposiciones, semilla, contexto, tamaño de lote, tasa de
+aprendizaje y número de épocas. Realizan 420 actualizaciones y
+mantienen 11924 parámetros. El modelo guardado de cada ejecución
+corresponde a la época 20, seleccionada por su pérdida en validación.
+
+\begin{table}[htbp]
+  \centering
+  \begin{tabular}{lrrr}
+    \hline
+    Modelo & Acierto (\%) & Top-3 (\%) & Pérdida logarítmica \\
+    \hline
+    GRU directa & 37{,}76 & 56{,}80 & 2{,}591 \\
+    Tonnetz y GRU & 35{,}71 & 53{,}06 & 2{,}602 \\
+    Nodos aislados y GRU & 35{,}37 & 53{,}40 & 2{,}558 \\
+    \hline
+  \end{tabular}
+  \caption{Comparación en los mismos 294 ejemplos de validación de \texttt{K283-1}.}
+  \label{tab:tonnetz_comparison}
+\end{table}
+
+El modelo con Tonnetz acierta 105 objetivos y la variante sin
+comunicación acierta 104. Esta última obtiene mejores resultados
+Top-3 y de pérdida logarítmica. La GRU directa acierta 111 objetivos
+y tiene menos parámetros. En esta prueba no se observa una mejora
+de predicción atribuible a las conexiones del Tonnetz.
+
+\section{Variación entre semillas}
+
+La semilla fija los pesos iniciales y el orden de los lotes. Para
+medir cuánto dependen los resultados de ese azar, las tres
+configuraciones de la tabla~\ref{tab:tonnetz_comparison} se han
+repetido con las semillas 1, 2, 3, 4 y 5. Se eligieron antes de la
+primera ejecución con varias semillas. La semilla 42 queda fuera
+porque sus resultados de validación ya se conocían. Solo cambia la
+semilla; los datos, las arquitecturas y el resto de parámetros son
+los mismos. Las quince ejecuciones se evalúan en \texttt{K283-1} y
+ninguna en \texttt{K284-1}. El script \texttt{scripts/compare\_seeds.py}
+guarda cada una en un directorio propio.
+
+\begin{table}[htbp]
+  \centering
+  \begin{tabular}{lrrr}
+    \hline
+    Modelo & Acierto (\%) & Top-3 (\%) & Pérdida logarítmica \\
+    \hline
+    GRU directa & 33{,}67 $\pm$ 1{,}34 & 56{,}19 $\pm$ 1{,}84 & 2{,}612 $\pm$ 0{,}032 \\
+    Tonnetz y GRU & 35{,}58 $\pm$ 2{,}31 & 54{,}42 $\pm$ 2{,}50 & 2{,}616 $\pm$ 0{,}084 \\
+    Nodos aislados y GRU & 31{,}09 $\pm$ 8{,}46 & 50{,}88 $\pm$ 7{,}30 & 2{,}766 $\pm$ 0{,}407 \\
+    \hline
+  \end{tabular}
+  \caption{Media y desviación típica muestral de cinco semillas en los
+  294 ejemplos de validación de \texttt{K283-1}.}
+  \label{tab:seed_summary}
+\end{table}
+
+\begin{table}[htbp]
+  \centering
+  \begin{tabular}{rrrrr}
+    \hline
+    Semilla & GRU directa & Tonnetz y GRU & Nodos aislados y GRU & Diferencia \\
+    \hline
+    1 & 34{,}01 & 38{,}10 & 35{,}03 & 3{,}06 \\
+    2 & 34{,}35 & 36{,}39 & 36{,}39 & 0{,}00 \\
+    3 & 32{,}31 & 32{,}65 & 16{,}33 & 16{,}33 \\
+    4 & 35{,}37 & 37{,}07 & 31{,}63 & 5{,}44 \\
+    5 & 32{,}31 & 33{,}67 & 36{,}05 & $-$2{,}38 \\
+    \hline
+  \end{tabular}
+  \caption{Acierto (\%) por semilla. La diferencia resta el modelo de
+  nodos aislados al modelo con Tonnetz entrenado con la misma semilla.}
+  \label{tab:seed_runs}
+\end{table}
+
+Con la semilla 3, la variante sin comunicación acierta 48 de los 294
+objetivos. Su pérdida apenas baja durante unas quince épocas y, al
+terminar, la pérdida de entrenamiento sigue en 3{,}24. Esta ejecución
+explica casi toda su dispersión.
+
+Con la misma semilla, el modelo con Tonnetz acierta más que la variante
+sin comunicación en tres casos, empata en uno y acierta menos en otro.
+La diferencia media es de 4{,}49 puntos, con una desviación de 7{,}25.
+Sin la semilla 3 baja a 1{,}53 puntos, unos cuatro o cinco objetivos.
+En pérdida logarítmica, el modelo con Tonnetz solo es claramente mejor
+con las semillas 3 y 4; en las otras tres la diferencia no llega a
+0{,}015.
+
+La GRU directa obtiene el mejor Top-3 medio y la menor dispersión. Con
+la semilla 42 acertó el 37{,}76\,\%, más que con cualquiera de las cinco
+semillas nuevas, que quedan entre el 32{,}31 y el 35{,}37\,\%. Las
+diferencias de la tabla~\ref{tab:tonnetz_comparison} son menores que
+la variación debida a la semilla. En 14 de las 15 ejecuciones, la mejor
+época es la última: los modelos seguían mejorando cuando terminó el
+entrenamiento.
+
+\subsection*{Entrenamiento de 60 épocas}
+
+Por eso se repitieron las mismas quince ejecuciones con 60 épocas,
+es decir, 1260 actualizaciones. Ese valor se fijó antes de lanzarlas
+y es igual para los tres modelos. Se sigue guardando la época con
+menor pérdida logarítmica en validación. Ahora las mejores épocas van
+de la 32 a la 59.
+
+\begin{table}[htbp]
+  \centering
+  \begin{tabular}{lrrr}
+    \hline
+    Modelo & Acierto (\%) & Top-3 (\%) & Pérdida logarítmica \\
+    \hline
+    GRU directa & 36{,}80 $\pm$ 1{,}39 & 52{,}93 $\pm$ 1{,}89 & 2{,}488 $\pm$ 0{,}033 \\
+    Tonnetz y GRU & 36{,}94 $\pm$ 2{,}28 & 55{,}58 $\pm$ 2{,}46 & 2{,}466 $\pm$ 0{,}022 \\
+    Nodos aislados y GRU & 36{,}26 $\pm$ 1{,}31 & 54{,}49 $\pm$ 1{,}11 & 2{,}466 $\pm$ 0{,}015 \\
+    \hline
+  \end{tabular}
+  \caption{Media y desviación típica muestral de las semillas 1 a 5
+  con 60 épocas, en los 294 ejemplos de validación de \texttt{K283-1}.}
+  \label{tab:seed_summary_60}
+\end{table}
+
+Con más entrenamiento desaparece el fallo de la semilla 3: la variante
+sin comunicación acierta el 35{,}37\,\%. Los tres modelos quedan muy
+cerca. Por semilla, el modelo con Tonnetz menos la variante sin
+comunicación da 1{,}02, 0{,}34, $-$2{,}04, 4{,}76 y $-$0{,}68 puntos de
+acierto. La media es de 0{,}68 puntos, unos dos objetivos, con una
+desviación de 2{,}56. La pérdida logarítmica media es prácticamente la
+misma en los dos modelos; la diferencia es de 0{,}0006. Los dos modelos de
+nodos superan a la GRU directa en Top-3 y en pérdida logarítmica, pero
+no en acierto, y ninguna ventaja es mayor que la variación entre semillas.
+
+\section{Validación cruzada entre sonatas}
+
+Para comprobar si estos resultados se mantienen en otras piezas, se han
+utilizado los primeros movimientos de las 17 sonatas del corpus distintas
+de K284. Ordenadas por número de catálogo, se repartieron de forma alterna
+en cinco grupos, fijados antes de la primera ejecución en
+\texttt{configs/folds.toml}. Cada grupo se reserva una vez para validación
+y los otros cuatro se usan para entrenar, de modo que cada sonata queda
+en un solo grupo. \texttt{K284-1} sigue apartada y no se evalúa.
+
+Estos movimientos contienen cinco tipos de acorde que no estaban en el
+vocabulario: séptima mayor (\texttt{MM7}), sexta italiana (\texttt{It}),
+séptima aumentada (\texttt{+7}), tríada aumentada (\texttt{+}) y sexta
+francesa (\texttt{Fr}). Con ellos hay 13 tipos y 156 clases, y los
+modelos de nodos pasan a tener 14\,384 parámetros. Por eso estos
+resultados no se comparan directamente con los anteriores. El lector de
+armonías omite ahora las marcas de cadencia sin acorde y de duración
+nula, como \texttt{|HC}, porque la cadencia pertenece al acorde que ya
+suena. También omite los acordes de las primeras casillas de repetición
+de \texttt{K331-1}, que no tienen posición en la línea temporal del
+corpus. Con los cinco movimientos anteriores, los datos preparados no
+cambian.
+
+Se mantienen las semillas 1 a 5, las arquitecturas y las 60 épocas.
+Como hay más datos, cada época tiene unas 115 actualizaciones. Cada grupo
+de validación tiene entre 753 y 1176 objetivos. Para cada grupo se
+promedian las cinco semillas, y la tabla~\ref{tab:cross_validation}
+resume esos cinco promedios.
+
+\begin{table}[htbp]
+  \centering
+  \begin{tabular}{lrrr}
+    \hline
+    Modelo & Acierto (\%) & Top-3 (\%) & Pérdida logarítmica \\
+    \hline
+    GRU directa & 45{,}83 $\pm$ 2{,}10 & 67{,}86 $\pm$ 3{,}51 & 2{,}102 $\pm$ 0{,}154 \\
+    Tonnetz y GRU & 45{,}72 $\pm$ 2{,}46 & 67{,}78 $\pm$ 3{,}55 & 2{,}118 $\pm$ 0{,}167 \\
+    Nodos aislados y GRU & 45{,}54 $\pm$ 2{,}69 & 67{,}39 $\pm$ 3{,}66 & 2{,}130 $\pm$ 0{,}163 \\
+    \hline
+  \end{tabular}
+  \caption{Media y desviación típica entre los cinco grupos de validación.
+  Cada valor de grupo es la media de las semillas 1 a 5.}
+  \label{tab:cross_validation}
+\end{table}
+
+\begin{table}[htbp]
+  \centering
+  \begin{tabular}{rlrrr}
+    \hline
+    Grupo & Movimientos & Objetivos & Acierto & Pérdida \\
+    \hline
+    1 & K279, K309, K332, K570 & 1036 & 0{,}71 & $-$0{,}003 \\
+    2 & K280, K310, K333, K576 & 1176 & 0{,}15 & $-$0{,}016 \\
+    3 & K281, K311, K457 & 753 & 0{,}50 & $-$0{,}001 \\
+    4 & K282, K330, K533 & 923 & 0{,}22 & $-$0{,}014 \\
+    5 & K283, K331, K545 & 760 & $-$0{,}68 & $-$0{,}026 \\
+    \hline
+  \end{tabular}
+  \caption{Diferencia media por grupo entre el modelo con Tonnetz y la
+  variante sin comunicación, con las mismas semillas. El acierto se da en
+  puntos porcentuales; una pérdida negativa favorece al Tonnetz.}
+  \label{tab:cross_validation_pairs}
+\end{table}
+
+La desviación entre grupos es grande porque unos grupos son más fáciles
+que otros: el acierto medio va del 42{,}7\,\% en el grupo 2 al 49{,}3\,\%
+en el 5. La comparación por pares, con el mismo grupo y la misma
+semilla, elimina esa diferencia.
+
+El modelo con Tonnetz obtiene menor pérdida logarítmica que la variante
+sin comunicación en los cinco grupos. La diferencia media es de 0{,}012,
+con una desviación de 0{,}010, y en cada grupo es menor que la variación
+entre semillas. En acierto gana en cuatro grupos, por 0{,}18 puntos de
+media. La GRU directa, con menos parámetros, consigue el mayor acierto
+medio y la menor pérdida logarítmica media. Los tres modelos superan con
+claridad la referencia de transiciones, cuyo acierto va del 27{,}4 al
+35{,}3\,\% según el grupo. En el grupo 5, varias ejecuciones alcanzan su
+mejor época cerca de la 60.
 
 \section{Evaluación de las explicaciones}
-% Report faithfulness, stability and complexity with the selected protocol.
 
+Las medidas se fijaron antes de calcularlas. Para la fidelidad se
+toma el 20\,\% de las notas con mayor atribución, con un mínimo de una.
+La fidelidad positiva es la probabilidad del acorde predicho que se
+pierde al silenciarlas; la negativa, la que se pierde al conservar solo
+esas notas. Ambas se comparan con cinco selecciones al azar del mismo
+tamaño. La complejidad cuenta las notas necesarias para reunir el
+80\,\% de la atribución absoluta. Para la estabilidad, la entrada se
+transporta un semitono hacia arriba. Si la predicción sube también un
+semitono, la explicación original desplazada se compara con la nueva
+mediante la correlación de rangos de Spearman. Los ejemplos tienen, de
+media, 26 notas en sus acordes anteriores.
+
+\begin{table}[htbp]
+  \centering
+  \begin{tabular}{lrrrr}
+    \hline
+    & \multicolumn{2}{c}{Fidelidad positiva} & \multicolumn{2}{c}{Fidelidad negativa} \\
+    Modelo & Explicación & Azar & Explicación & Azar \\
+    \hline
+    GRU directa & 0{,}382 & 0{,}102 & 0{,}047 & 0{,}345 \\
+    Tonnetz y GRU & 0{,}406 & 0{,}133 & 0{,}092 & 0{,}376 \\
+    Nodos aislados y GRU & 0{,}397 & 0{,}132 & 0{,}086 & 0{,}359 \\
+    \hline
+  \end{tabular}
+  \caption{Pérdida media de probabilidad del acorde predicho. Media de
+  los cinco grupos de validación; en cada grupo se promedian las cinco
+  semillas. Las desviaciones entre grupos no superan 0{,}024.}
+  \label{tab:explanation_fidelity}
+\end{table}
+
+\begin{table}[htbp]
+  \centering
+  \begin{tabular}{lrrr}
+    \hline
+    Modelo & Notas para el 80\,\% & Estabilidad & Transportadas (\%) \\
+    \hline
+    GRU directa & 12{,}7 (49{,}0\,\%) & 0{,}48 $\pm$ 0{,}03 & 75{,}6 \\
+    Tonnetz y GRU & 12{,}2 (46{,}9\,\%) & 0{,}37 $\pm$ 0{,}04 & 73{,}9 \\
+    Nodos aislados y GRU & 12{,}2 (47{,}2\,\%) & 0{,}36 $\pm$ 0{,}03 & 72{,}7 \\
+    \hline
+  \end{tabular}
+  \caption{Complejidad y estabilidad. La complejidad se da en notas y
+  como porcentaje de las que suenan. «Transportadas» es la proporción de
+  predicciones que suben un semitono con la entrada. La estabilidad es la correlación de
+  rangos media, con la desviación entre grupos.}
+  \label{tab:explanation_stability}
+\end{table}
+
+Las explicaciones de los tres modelos son fieles en este sentido. Al
+silenciar las notas señaladas, la probabilidad baja entre tres y cuatro
+veces más que con notas elegidas al azar. Al conservar solo ese 20\,\%,
+se pierden entre 0{,}05 y 0{,}09 de probabilidad; con una selección al
+azar del mismo tamaño se pierden entre 0{,}35 y 0{,}38. La GRU directa obtiene la menor pérdida al
+conservar solo las notas señaladas.
+
+Las explicaciones no son escuetas: hacen falta unas doce notas, casi la
+mitad de las que suenan, para reunir el 80\,\% de la atribución. La
+estabilidad es moderada. Con el transporte, entre el 73 y el 76\,\% de
+las predicciones suben también un semitono, y en esos casos la
+correlación de rangos queda entre 0{,}36 y 0{,}48. La GRU directa es
+la más estable.
+
+Entre el modelo con Tonnetz y la variante sin comunicación no hay
+diferencias claras. Por pares, la diferencia de estabilidad es de
+0{,}013, con una desviación de 0{,}061 entre grupos, y la de
+complejidad no llega a una nota. La única diferencia con el mismo signo
+en los cinco grupos es la proporción de predicciones que se transportan
+con la entrada, 1{,}2 puntos mayor con el Tonnetz.
+
+\clearpage
 \section{Discusión y limitaciones}
-% Interpret measured results and distinguish evidence from hypotheses.
+
+La GRU con entradas de notas predice do mayor en todos los ejemplos de
+evaluación. Su pérdida logarítmica es menor que la de la referencia
+por frecuencia, pero la tasa de acierto es cero y el resultado
+Top-3 es peor. Esta ejecución no muestra una capacidad útil para
+predecir los acordes de la pieza de evaluación.
+
+Además, 80 de los 318 objetivos corresponden a combinaciones de
+fundamental y tipo que no aparecen en los ejemplos de entrenamiento.
+La prueba utiliza pocos datos y una única semilla. Estos resultados
+describen este modelo y esta partición; aún no permiten evaluar la
+contribución de la topología del Tonnetz.
+
+Con acordes anteriores, la GRU deja de dar siempre la misma respuesta,
+pero su acierto sigue siendo bajo. Su pérdida logarítmica en evaluación
+es mayor que la del modelo con notas. Además de proporcionar el análisis
+armónico previo, la entrada de acordes abarca más tiempo: en entrenamiento,
+la mediana del contexto es de once unidades de negra, frente a dos con
+las entradas de notas. El número de características también cambia
+de 13 a 33. Estas diferencias impiden interpretar la prueba como una
+comparación controlada entre representaciones. Esas primeras
+ejecuciones no utilizan el grafo para calcular las predicciones.
+
+La transposición amplía la cobertura de combinaciones de fundamental
+y tipo sin aportar piezas nuevas. La comparación mantiene el número
+de actualizaciones, pero el tamaño de lote y la composición de los
+ejemplos cambian. Se utiliza una única semilla y una sola pieza de
+validación. Estas puntuaciones no proporcionan una estimación
+independiente del rendimiento en otras piezas ni miden la
+contribución del Tonnetz.
+
+La comparación entre los dos codificadores de nodos mantiene sus
+dimensiones y su número de parámetros, y cambia las conexiones.
+La diferencia de acierto es de un solo ejemplo. Se utiliza una
+única capa de agregación, una semilla y una pieza de validación.
+El resultado describe esta configuración y no permite concluir que
+el Tonnetz aporte o deje de aportar valor en otras condiciones.
+
+Las cinco semillas miden la sensibilidad a la inicialización y al orden
+de los lotes, pero siguen usando una sola pieza de validación. No
+estiman el rendimiento en otras piezas. Con cinco pares, que el modelo
+con Tonnetz gane en tres es compatible con el azar. Con 420
+actualizaciones, casi todas las ejecuciones alcanzan su mejor época al
+final, y un modelo que tarda en empezar a aprender, como la variante
+sin comunicación con la semilla 3, sale perjudicado. Con 1260
+actualizaciones las diferencias entre los dos modelos de nodos casi
+desaparecen. Al elegir la mejor de 60 épocas, la validación interviene
+más en la selección y sus puntuaciones pueden ser algo optimistas; el
+efecto es el mismo para los tres modelos. Estos resultados no muestran
+una mejora atribuible al Tonnetz.
+
+La validación cruzada valida una vez cada uno de los 17 movimientos, pero
+todos son primeros movimientos de sonatas para piano del mismo compositor.
+Las puntuaciones siguen siendo algo optimistas, porque la época se elige
+con el mismo grupo que se evalúa. Si no hubiera diferencia real entre los
+dos modelos de nodos, cinco signos iguales en la pérdida aparecerían por
+azar una vez de cada dieciséis. El resultado apunta, como mucho, a una
+ventaja muy pequeña de la comunicación por el Tonnetz frente a los nodos
+aislados. No muestra ventaja frente a la GRU directa.
+
+Un cambio solo en las notas del acorde también cuenta como acorde nuevo,
+por ejemplo un retardo que resuelve de \texttt{V(64)} a \texttt{V}. En
+esos casos el objetivo tiene la misma fundamental y el mismo tipo que el
+acorde anterior, y basta con repetirlo para acertar. Ocurre en 332 de
+los 4648 objetivos de validación (7{,}1\,\%) de la validación cruzada.
+Son los mismos objetivos para los tres modelos y para la referencia de
+transiciones, pero pueden elevar el acierto absoluto de todos ellos.
+
+Las medidas de las explicaciones dependen de decisiones fijadas de
+antemano: la referencia sin notas, el 20\,\% de notas seleccionadas y el
+umbral del 80\,\%. Silenciar notas produce acordes que no aparecen en
+las partituras, de modo que la fidelidad mide la respuesta del modelo
+fuera de los datos habituales. El transporte de un semitono conserva la
+progresión, pero los modelos codifican fundamentales absolutas, así que
+no es un cambio pequeño para ellos. La correlación de rangos incluye
+además notas con atribuciones casi nulas, cuyo orden puede variar sin
+importancia práctica. Las explicaciones se han medido en los mismos
+grupos que sirvieron para elegir la época de cada modelo.

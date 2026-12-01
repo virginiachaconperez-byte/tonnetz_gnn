@@ -43,7 +43,7 @@ Use `harmonies/` for the reference chord labels. When preparing the data:
 
 `scripts/prepare_data.py` uses the dataset path and piece in the experiment
 configuration. Relative dataset paths are resolved from the working directory.
-It reads the note table and saves a JSON file in `data/processed/`.
+It reads the note and harmony tables and saves a JSON file in `data/processed/`.
 The note reader keeps the table's row order and reads onset and duration as
 exact fractions in quarter-note units. It preserves grace notes and tie markers.
 
@@ -61,8 +61,106 @@ is inferred.
 
 The timeline starts at score position 0 and ends at the last note end, including
 zero-duration notes. Rests inside this span have all nodes inactive. Repeated
-sections remain as written in the score. Reference chord labels are not part
-of these inputs; alignment with prediction targets is still pending.
+sections remain as written in the score.
+
+## Reference chords and prediction examples
+
+The harmony reader converts roots and chord tones from their local-key fifths
+encoding to absolute pitch classes. It retains the reference type, altered and
+added tones, and original label. Phrase and cadence markers with duration 0
+and no chord, such as `{` or `|HC`, are skipped; the cadence belongs to the
+chord already sounding. Chords inside first endings are skipped because the
+corpus's `quarterbeats` timeline follows only the final endings. Chord
+intervals must be continuous and ordered.
+
+Each example asks which chord is about to start, using notes observed before
+its reference onset.
+Consecutive annotations with the same root, type and pitch content are treated
+as one chord, so an inversion-only annotation does not create a prediction.
+A change of pitch content alone, such as a suspension resolving (`V(64)` to
+`V`), does create one. Its target then has the same root and type as the
+previous chord: 332 of the 4,648 validation targets (7.1%) across the 17
+first movements in `configs/folds.toml`.
+
+Note durations are read from the decimal `duration_qb` column. Values such as
+`0.3333333333333333` are kept exactly, so a triplet note can end slightly
+before the next onset and leave a silent state about 1e-17 quarter notes
+long. This affects note inputs only; chord inputs are unchanged.
+An initial chord at score position 0 has no preceding context and produces no
+example.
+
+Each example stores up to `context_length` preceding Tonnetz states and the
+index of its target in the separate reference-chord list. A state crossing the
+prediction time is clipped there; snapshots at the target onset are excluded.
+Only the example's note context is model input. Harmony labels and key
+information are used to construct the targets.
+
+The change times come from the reference annotations. This preparation does
+not train a model to detect when a chord changes. Onsets and durations are
+stored as fraction strings to preserve their exact values.
+
+## Baseline dataset
+
+`scripts/prepare_dataset.py` prepares the pieces in `configs/baseline.toml`.
+The initial experiment uses these splits:
+
+| Split | Pieces | Examples |
+|---|---|---:|
+| Training | K279-1, K280-1, K281-1 | 644 |
+| Validation | K283-1 | 294 |
+| Test | K284-1 | 318 |
+
+All movements of a sonata must stay in the same split. The configuration
+validator rejects overlapping sonatas.
+
+The classifier predicts the absolute root and the exported `chord_type`.
+Its vocabulary combines twelve roots with the eight configured chord types.
+Altered and added tones remain in the reference records; they do not create
+extra classes in this baseline. All test examples count in the metrics,
+including root-and-type combinations absent from training. Their count is
+reported separately.
+
+With `input_representation = "notes"`, the GRU receives note activity and
+duration. Chord labels, key information and absolute score positions are
+excluded from its inputs. Sequence lengths keep padding out of the recurrent
+computation; zero-duration snapshots remain real input steps.
+
+`configs/chord-baseline.toml` sets `input_representation = "chords"`. Each
+example contains up to eight completed earlier chords, merging consecutive
+annotations with identical roots, types and pitch content and adding their
+durations. The initial chord has no preceding chord context.
+
+The chord GRU receives twelve tone-activity values, twelve values marking the
+root, eight values identifying the configured type, and duration. Root and
+type are retained explicitly because a note set alone can lose distinctions
+between chord labels. Key labels and absolute score positions are excluded.
+Preparation requires only the harmony tables in this mode. These inputs
+assume the earlier harmony is known; the target chord is never included.
+
+The two pilot modes use the same prediction times and targets, but eight
+chords and eight note states span different amounts of music.
+
+## Training transposition
+
+`transpose_training = true` is available for chord inputs. Training creates
+copies shifted by 0 through 11 semitones, moving the input chord tones, input
+roots and target roots by the same amount modulo twelve. Chord types,
+durations, sequence lengths and padding are preserved.
+
+The 644 source examples become 7,728 related training examples. The prepared
+JSON and original corpus files remain unchanged. The GRU and chord-transition
+reference both use the expanded training set; validation and test examples
+are never expanded. The setting changes training, so an existing chord
+dataset can be reused. It fills gaps between roots but cannot introduce a
+chord type absent from the source training examples.
+
+## Inputs to the node encoders
+
+The Tonnetz and independent-node models use the same chord inputs as the
+chord GRU. Tone activity and the root marker become two features at each
+of the twelve nodes. Chord type and duration are passed separately to the
+GRU. Node representations stay in pitch order; they are not averaged into
+a single graph vector. The models still predict an absolute root and type.
 
 ## Licence and attribution
 

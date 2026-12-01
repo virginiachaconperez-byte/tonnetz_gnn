@@ -39,8 +39,53 @@ en la tabla.
 La secuencia comienza en la posición cero y termina al finalizar la
 última nota. Los silencios dentro de ese tramo tienen todos los nodos
 inactivos. Las repeticiones se conservan como aparecen en la partitura.
-Aún falta asociar estos estados con los acordes que el modelo deberá
-predecir.
 
 \section{Acordes de referencia y partición de los datos}
-% Document chord decoding, the selected vocabulary and piece-level splits.
+
+El análisis armónico expresa las notas de cada acorde con respecto
+a la tonalidad local. El código utiliza esa tonalidad y la tonalidad
+global para calcular las notas absolutas. Los objetivos conservan la
+fundamental indicada en el análisis, el tipo de acorde y sus notas,
+incluidas las alteraciones y las notas añadidas.
+
+Cada ejemplo pide predecir un acorde justo antes de que comience su
+intervalo de referencia. La entrada contiene hasta ocho estados
+anteriores; este límite es provisional. Si un estado atraviesa ese
+instante, su duración se recorta allí. Los estados que empiezan en el
+mismo instante que el acorde objetivo quedan fuera del contexto.
+
+Las etiquetas y la información de tonalidad se usan para construir
+los objetivos. Las entradas contienen las notas observadas. Las
+anotaciones consecutivas con la misma fundamental, tipo y notas se
+tratan como un único acorde, por lo que un cambio de inversión no
+genera un nuevo ejemplo.
+
+La preparación proporciona los instantes de cambio a partir del
+análisis de referencia. El modelo deberá predecir el acorde; esta
+tarea no incluye detectar cuándo cambia.
+
+La primera prueba utiliza \texttt{K279-1}, \texttt{K280-1} y
+\texttt{K281-1} para entrenamiento, \texttt{K283-1} para validación y
+\texttt{K284-1} para evaluación. Todos los movimientos de una sonata
+deben permanecer en el mismo conjunto. La configuración comprueba esta
+separación antes de preparar los datos.
+
+\section{Prueba con acordes anteriores}
+
+Se ha añadido una segunda preparación para estudiar la predicción
+a partir de acordes ya identificados. Cada ejemplo contiene hasta
+ocho acordes anteriores al objetivo. Las anotaciones consecutivas
+con la misma fundamental, tipo y notas se agrupan, sumando sus
+duraciones. El acorde objetivo queda fuera de la entrada.
+
+Esta representación conserva las notas del acorde, su fundamental,
+su tipo y su duración. La información de tonalidad sirve para
+interpretar el análisis original, pero no se proporciona como una
+etiqueta adicional al modelo. La preparación solo necesita las
+tablas del análisis armónico.
+
+Los dos casos de prueba comparten piezas, instantes de predicción y
+objetivos. El contexto abarca ocho estados en un caso y ocho acordes
+en el otro, por lo que no cubre el mismo tramo de música. Esta prueba
+sirve para explorar la predicción con armonía conocida; no permite
+atribuir una diferencia de resultados únicamente a la representación.

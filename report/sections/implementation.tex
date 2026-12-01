@@ -4,8 +4,8 @@
 \section{Componentes disponibles}
 
 El código está organizado en un paquete de Python. Incluye la
-construcción del grafo del Tonnetz, la lectura de notas y su conversión
-en una secuencia de estados. Pydantic valida las configuraciones
+construcción del grafo del Tonnetz, la lectura de notas y acordes de
+referencia, y la preparación de ejemplos de predicción. Pydantic valida las configuraciones
 en formato TOML, que se pueden guardar en JSON para registrar los
 parámetros.
 
@@ -18,21 +18,132 @@ sobrescriba una configuración ya guardada.
 \section{Preparación de los datos}
 
 El comando \texttt{scripts/prepare\_data.py} lee la pieza indicada en la
-configuración y guarda el grafo, los estados y los parámetros en un
-archivo JSON. Los archivos originales se conservan y el comando
+configuración y guarda el grafo, los estados, los acordes de referencia
+y los ejemplos de predicción en un archivo JSON. Los parámetros
+quedan registrados en el mismo archivo. Los archivos originales se conservan y el comando
 rechaza sobrescribir un resultado existente.
 
 La preparación de \texttt{K279-1} transforma 2050 filas de notas en
-1504 estados del Tonnetz. Estas cifras describen la conversión de la
-pieza; todavía no hay resultados de predicción.
+1504 estados del Tonnetz. El análisis aporta 246 intervalos de acordes,
+que permiten preparar 237 ejemplos de predicción. El comando
+\texttt{scripts/prepare\_dataset.py} repite esta preparación para las
+piezas seleccionadas en cada conjunto.
 
 Las pruebas de preparación utilizan un ejemplo pequeño creado para
 comprobar los tiempos, los silencios y las notas de adorno. También
 verifican que las notas solapadas mantienen activo el mismo nodo y
-que una entrada incorrecta no genera un archivo de salida.
+que una entrada incorrecta no genera un archivo de salida. La lectura
+de acordes se comprueba en distintas tonalidades y modos. Los ejemplos
+se revisan para asegurar que no contienen notas posteriores al
+instante de predicción.
 
 \section{Modelos y entrenamiento}
-% Describe implemented models, their parameters and the training procedure.
+
+El primer modelo es una GRU sin procesamiento del grafo. Cada estado
+aporta doce valores de actividad de las notas y su duración. Las
+longitudes de las secuencias permiten excluir el relleno del cálculo
+recurrente. Los estados de duración cero se conservan como pasos de
+entrada.
+
+La salida elige una combinación de fundamental absoluta y tipo de
+acorde. La configuración inicial incluye doce fundamentales y ocho
+tipos, con 96 clases posibles. Las notas alteradas o añadidas quedan
+registradas en las referencias, pero no definen clases adicionales
+en este modelo.
+
+El entrenamiento se ejecuta en CPU con PyTorch. Utiliza entropía
+cruzada y el optimizador Adam. La configuración registra la semilla,
+el tamaño de la GRU, el tamaño de lote, la tasa de aprendizaje y el
+número de épocas. El modelo guardado corresponde a la época con
+menor pérdida en validación. El conjunto de evaluación se utiliza
+después de seleccionar ese modelo.
+
+Los comandos \texttt{scripts/train.py} y
+\texttt{scripts/evaluate.py} guardan los parámetros, las versiones
+de Python y PyTorch, una suma de comprobación del conjunto de datos
+y las métricas. Las pruebas comprueban el entrenamiento y la carga
+del modelo y la repetición con la misma semilla.
+
+La configuración \texttt{configs/chord-baseline.toml} activa la
+entrada de acordes anteriores en los mismos comandos. La GRU recibe
+33 valores por acorde: doce para sus notas, doce para marcar la
+fundamental, ocho para el tipo y uno para la duración. La salida
+mantiene las mismas 96 clases.
+
+La evaluación incluye una referencia que cuenta qué acorde suele
+seguir a cada acorde anterior. Los recuentos se calculan durante el
+entrenamiento y se guardan con el modelo. Si un acorde anterior no
+aparece en esos pares, se utilizan las frecuencias generales del
+entrenamiento. Se añade una unidad a cada recuento antes de calcular
+las probabilidades.
+
+La preparación de acordes se prueba sin tablas de notas y agrupa
+anotaciones repetidas. Las pruebas verifican que cambiar el objetivo
+no modifica su contexto y rechazan configuraciones incoherentes,
+notas futuras y acordes que empiezan en el instante de predicción.
+
+La opción \texttt{transpose\_training} genera doce copias de cada
+ejemplo de entrenamiento, desplazadas de cero a once semitonos.
+Las notas y la fundamental de cada acorde de entrada se desplazan
+junto con la fundamental del objetivo. El tipo de acorde, las
+duraciones y las longitudes de las secuencias se conservan. La
+transformación se aplica después de separar los conjuntos y no
+modifica los datos preparados, la validación ni la evaluación.
+
+Ambos modelos entrenan con esas copias. Se registran los ejemplos
+originales, las copias, los desplazamientos y las actualizaciones.
+La opción \texttt{--split} elige validación o evaluación. Las pruebas
+comprueban ambas opciones, la transposición coherente de entradas y
+objetivos y la conservación de los tiempos.
+
+\section{Procesamiento de los nodos del Tonnetz}
+
+El modelo \texttt{tonnetz\_gru} añade una capa sobre el grafo antes
+de la GRU. Cada nodo recibe dos valores: la actividad de su nota y
+una marca que indica si es la fundamental del acorde. La capa combina
+una proyección de esos valores con otra proyección de la media de sus
+seis vecinos, seguida de una activación ReLU. Se utiliza el mismo
+cálculo aprendido en todos los nodos.
+
+Cada nodo produce cuatro valores. Sus 48 valores se mantienen en
+orden de do a si y se añaden los ocho valores del tipo y la duración.
+La GRU recibe así 57 características por acorde. Conservar el orden
+de los nodos permite distinguir fundamentales absolutas.
+
+La variante \texttt{node\_gru} conserva las capas y las dimensiones,
+pero sustituye las conexiones por una matriz identidad. Cada nodo
+recibe información de sí mismo, sin intercambiarla con otros. Ambos
+modelos tienen 11924 parámetros; la GRU directa tiene 9600.
+
+La implementación utiliza PyTorch, sin una dependencia adicional
+para grafos. Las conexiones se guardan con los pesos y se comprueban
+al cargar el modelo. Las pruebas verifican la comunicación entre
+nodos, la conservación de las posiciones de las notas al transponer,
+la exclusión del relleno temporal y la repetición del entrenamiento.
 
 \section{Obtención de las explicaciones}
-% Describe the selected explanation method and its implementation.
+
+Las explicaciones se calculan con gradientes integrados
+\citep{sundararajan2017}. El método recorre un camino recto desde una
+entrada de referencia hasta la entrada real, acumula los gradientes de
+la salida a lo largo del camino y los multiplica por la diferencia
+entre ambas entradas. Las atribuciones suman el cambio de la salida
+entre la referencia y la entrada.
+
+Cada elemento explicado es una nota que suena en uno de los acordes
+anteriores. Su puntuación suma las atribuciones de la actividad de esa
+nota y de su marca de fundamental. La referencia silencia todas las
+notas y fundamentales, y conserva los tipos y las duraciones. Así, toda
+la atribución recae en las notas, que son los mismos elementos en los
+tres modelos. Se explica el logaritmo de la probabilidad del acorde que
+predice el modelo, no el de la referencia.
+
+La integración utiliza 256 pasos. Con 32 pasos, el error de
+completitud del modelo con Tonnetz era de 0{,}059 en un grupo de
+prueba, por la activación ReLU de los nodos; con 256 pasos, en ese
+grupo, queda por debajo del 0{,}1\,\% del cambio explicado. El cálculo usa los gradientes de
+PyTorch y no añade dependencias.
+
+El script \texttt{scripts/explain.py} aplica el método a los 75 modelos
+de la validación cruzada, siempre sobre su grupo de validación.
+\texttt{K284-1} no se utiliza.

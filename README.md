@@ -4,9 +4,11 @@ A project studying whether harmonic relationships represented by the Tonnetz
 can improve next-chord prediction with graph neural networks. It also evaluates
 explanations of the model's predictions.
 
-The project is in early development. It can read score notes and prepare them
-as timed signals on the Tonnetz, with tests. Chord-target alignment, prediction
-models and explanation experiments are not implemented yet.
+The project prepares next-chord examples from annotated scores. GRU baselines
+can use earlier notes or earlier chord labels. The Tonnetz GNN + GRU and its
+control without communication between nodes use earlier chord labels.
+Explanations attribute each prediction to the tones of the earlier chords and
+are measured for faithfulness, stability and complexity.
 
 ## Installation
 
@@ -41,7 +43,8 @@ The last command should print the path to `src/tonnetz_gnn/__init__.py`.
 ## Configuration
 
 `configs/pilot.toml` records the dataset location, piece, seed and context length.
-The example context length is provisional until prediction windows are defined.
+Context length sets the maximum number of preceding states in each prediction
+example. Its example value is provisional for the first experiments.
 
 From the project root, after installation, on macOS or Linux:
 
@@ -84,19 +87,252 @@ After downloading the dataset, prepare the piece selected in `configs/pilot.toml
 On macOS or Linux:
 
 ```sh
-python scripts/prepare_data.py --config configs/pilot.toml --output data/processed/K279-1.json
+python scripts/prepare_data.py --config configs/pilot.toml --output data/processed/K279-1-aligned.json
 ```
 
 On Windows, using PowerShell:
 
 ```powershell
-.\.venv\Scripts\python.exe scripts/prepare_data.py --config configs/pilot.toml --output data/processed/K279-1.json
+.\.venv\Scripts\python.exe scripts/prepare_data.py --config configs/pilot.toml --output data/processed/K279-1-aligned.json
 ```
 
-The JSON contains the configuration, Tonnetz graph and timed node activity.
-States follow note starts and ends. Grace notes are retained as snapshots with
-duration 0. See [representation details](data/README.md) for the timing convention.
-Source files are unchanged, and an existing output is not overwritten.
+The JSON contains the configuration, Tonnetz graph, note states, reference
+chords and prediction examples. Each example uses only states before a reference
+chord change. The dataset supplies the change times; the task predicts the chord.
+Grace notes retain duration 0. See [representation details](data/README.md)
+for the timing and target conventions. Source files are unchanged, and an
+existing output is not overwritten.
+
+## Baseline experiment
+
+`configs/baseline.toml` selects five sonatas, the chord vocabulary and the GRU
+settings. Training, validation and test pieces come from different sonatas.
+The baseline uses twelve note-activity values and duration per state.
+
+On macOS or Linux, after installation and dataset download:
+
+```sh
+python scripts/prepare_dataset.py --config configs/baseline.toml --output data/processed/baseline.json
+python scripts/train.py --config configs/baseline.toml --dataset data/processed/baseline.json --output outputs/gru-baseline
+python scripts/evaluate.py --checkpoint outputs/gru-baseline/checkpoint.pt --dataset data/processed/baseline.json --output outputs/gru-baseline/evaluation.json
+```
+
+On Windows, using PowerShell:
+
+```powershell
+.\.venv\Scripts\python.exe scripts/prepare_dataset.py --config configs/baseline.toml --output data/processed/baseline.json
+.\.venv\Scripts\python.exe scripts/train.py --config configs/baseline.toml --dataset data/processed/baseline.json --output outputs/gru-baseline
+.\.venv\Scripts\python.exe scripts/evaluate.py --checkpoint outputs/gru-baseline/checkpoint.pt --dataset data/processed/baseline.json --output outputs/gru-baseline/evaluation.json
+```
+
+Training uses only the training pieces and selects a checkpoint by validation
+log loss. Evaluation measures joint root-and-type accuracy, top-3 accuracy and
+log loss on the test pieces, with a training-frequency reference.
+
+The run directory contains `checkpoint.pt`, `training.json` and
+`evaluation.json`. These record the configuration, seed, Python and PyTorch
+versions, dataset checksum and results. Use a new output directory for another
+run; existing results are protected. Fixed seeds are checked for repeatability
+in the same environment.
+
+### Chord inputs
+
+`configs/chord-baseline.toml` uses up to eight earlier chords from the same
+sonatas. Each input chord includes its tones, root, type and duration; the
+target chord is excluded. This mode reads only the harmony tables.
+
+On macOS or Linux:
+
+```sh
+python scripts/prepare_dataset.py --config configs/chord-baseline.toml --output data/processed/chord-baseline.json
+python scripts/train.py --config configs/chord-baseline.toml --dataset data/processed/chord-baseline.json --output outputs/chord-gru-baseline
+python scripts/evaluate.py --checkpoint outputs/chord-gru-baseline/checkpoint.pt --dataset data/processed/chord-baseline.json --split validation --output outputs/chord-gru-baseline/validation.json
+```
+
+On Windows, using PowerShell:
+
+```powershell
+.\.venv\Scripts\python.exe scripts/prepare_dataset.py --config configs/chord-baseline.toml --output data/processed/chord-baseline.json
+.\.venv\Scripts\python.exe scripts/train.py --config configs/chord-baseline.toml --dataset data/processed/chord-baseline.json --output outputs/chord-gru-baseline
+.\.venv\Scripts\python.exe scripts/evaluate.py --checkpoint outputs/chord-gru-baseline/checkpoint.pt --dataset data/processed/chord-baseline.json --split validation --output outputs/chord-gru-baseline/validation.json
+```
+
+Evaluation also reports a chord-transition reference, fitted by counting
+previous-chord/next-chord pairs in the training examples. It falls back to the
+training frequencies for previous chords absent from those pairs.
+
+Eight chords usually cover more musical time than eight note states. These
+initial runs explore two tasks; they do not isolate the effect of input
+representation. The chord mode assumes earlier chords have already been
+identified.
+
+### Training transposition
+
+`configs/chord-transposed.toml` trains on twelve shifted copies of each
+training example. Chord tones, roots and answers move together; types and
+durations stay the same. Validation and test inputs keep their original keys.
+The batch size increases from 32 to 384 so both chord runs make 420 model
+updates over 20 epochs.
+
+Reuse the chord dataset prepared above. On macOS or Linux:
+
+```sh
+python scripts/train.py --config configs/chord-transposed.toml --dataset data/processed/chord-baseline.json --output outputs/chord-gru-transposed
+python scripts/evaluate.py --checkpoint outputs/chord-gru-transposed/checkpoint.pt --dataset data/processed/chord-baseline.json --split validation --output outputs/chord-gru-transposed/validation.json
+```
+
+On Windows, using PowerShell:
+
+```powershell
+.\.venv\Scripts\python.exe scripts/train.py --config configs/chord-transposed.toml --dataset data/processed/chord-baseline.json --output outputs/chord-gru-transposed
+.\.venv\Scripts\python.exe scripts/evaluate.py --checkpoint outputs/chord-gru-transposed/checkpoint.pt --dataset data/processed/chord-baseline.json --split validation --output outputs/chord-gru-transposed/validation.json
+```
+
+Use validation results when comparing training settings. Test evaluation is
+available with `--split test`, which is also the default. Training records
+the source example count, shifted example count and number of model updates.
+The shifted copies share their source music; they are not independent pieces.
+
+### Tonnetz comparison
+
+`configs/tonnetz-gru.toml` adds one layer that combines each note node's
+features with the mean of its Tonnetz neighbours. `configs/node-gru.toml`
+uses the same layers with each node reading only itself. Both keep the
+node positions from C to B, and pass chord type and duration to the GRU.
+They reuse the chord dataset and transposed training settings above.
+
+On macOS or Linux:
+
+```sh
+for run_name in tonnetz-gru node-gru; do
+    python scripts/train.py --config "configs/$run_name.toml" --dataset data/processed/chord-baseline.json --output "outputs/$run_name"
+    python scripts/evaluate.py --checkpoint "outputs/$run_name/checkpoint.pt" --dataset data/processed/chord-baseline.json --split validation --output "outputs/$run_name/validation.json"
+done
+```
+
+On Windows, using PowerShell:
+
+```powershell
+foreach ($runName in @("tonnetz-gru", "node-gru")) {
+    .\.venv\Scripts\python.exe scripts/train.py --config "configs/$runName.toml" --dataset data/processed/chord-baseline.json --output "outputs/$runName"
+    .\.venv\Scripts\python.exe scripts/evaluate.py --checkpoint "outputs/$runName/checkpoint.pt" --dataset data/processed/chord-baseline.json --split validation --output "outputs/$runName/validation.json"
+}
+```
+
+The two encoders have the same parameter count. Their difference is the
+aggregation matrix. Compare their validation reports with
+`outputs/chord-gru-transposed/validation.json`; the plain GRU has fewer
+parameters. Each run records its architecture and parameter count.
+
+### Seed comparison
+
+`scripts/compare_seeds.py` trains the direct GRU, Tonnetz GNN + GRU and
+independent-node GRU with seeds 1, 2, 3, 4 and 5. These seeds were fixed
+before the first multi-seed run; seed 42 is excluded because its validation
+results were already inspected. Only the seed changes. The script evaluates
+each run on the validation piece only.
+
+On macOS or Linux:
+
+```sh
+python scripts/compare_seeds.py --dataset data/processed/chord-baseline.json --output outputs/seed-comparison
+```
+
+On Windows, using PowerShell:
+
+```powershell
+.\.venv\Scripts\python.exe scripts/compare_seeds.py --dataset data/processed/chord-baseline.json --output outputs/seed-comparison
+```
+
+Each run is saved in `<output>/<config>/seed-<n>/` with `checkpoint.pt`,
+`training.json` and `validation.json`. `summary.json` lists per-seed values,
+means and sample standard deviations for accuracy, top-3 accuracy and log
+loss, together with the per-seed Tonnetz-minus-independent-node differences.
+`--epochs` overrides the epoch count of all three configs; nothing else
+changes. Twenty epochs ended with most runs still improving, so the same
+seeds were repeated with 60 epochs (1,260 updates), a value fixed before
+those runs. On macOS or Linux:
+
+```sh
+python scripts/compare_seeds.py --dataset data/processed/chord-baseline.json --output outputs/seed-comparison-60-epochs --epochs 60
+```
+
+On Windows, using PowerShell:
+
+```powershell
+.\.venv\Scripts\python.exe scripts/compare_seeds.py --dataset data/processed/chord-baseline.json --output outputs/seed-comparison-60-epochs --epochs 60
+```
+
+Five seeds on one validation movement test sensitivity to initialization
+and batch order; they do not show generalization to other music.
+
+### Cross-validation across sonatas
+
+`configs/folds.toml` divides the first movements of the 17 sonatas other
+than K284 into five folds. The sonatas are listed in catalogue order and
+dealt round-robin; the plan was fixed before the first run. Each fold is held
+out once for validation while the other four train the models. The plan also
+extends the chord types with every type found in these movements. K284-1 is
+prepared as the test split but is not evaluated.
+
+On macOS or Linux:
+
+```sh
+python scripts/compare_seeds.py --folds configs/folds.toml --output outputs/cross-validation-60-epochs --epochs 60
+```
+
+On Windows, using PowerShell:
+
+```powershell
+.\.venv\Scripts\python.exe scripts/compare_seeds.py --folds configs/folds.toml --output outputs/cross-validation-60-epochs --epochs 60
+```
+
+The script prepares `fold-<n>/dataset.json` for each fold and trains all
+three models with the same five seeds. Each fold has its own `summary.json`.
+The top-level `summary.json` averages the seeds within each fold, then
+reports means and standard deviations across the five folds. Checkpoints are
+still selected on the held-out fold, so its scores may be slightly optimistic.
+
+## Explanations
+
+`scripts/explain.py` explains the validation predictions of every checkpoint
+from the cross-validation run. Each explanation gives one score to every
+sounding tone of every earlier chord, combining its tone and root flags. The
+scores come from integrated gradients of the predicted chord's log
+probability, using 256 steps from a baseline that silences all tones and roots
+but keeps chord types and durations. Their sum matches the change in log
+probability; `completeness_error` records the gap.
+
+Faithfulness compares the top 20% of tones with five random selections of
+the same size. `fidelity_plus` is the probability of the predicted chord lost
+when those tones are silenced, and `fidelity_minus` is the probability lost
+when only they are kept. A faithful explanation has higher `fidelity_plus` and
+lower `fidelity_minus` than the random selections.
+
+Complexity is the number and share of tones needed to cover 80% of the total
+absolute attribution.
+
+Stability transposes the input up one semitone. When the prediction moves up a
+semitone too, the original explanation is shifted and compared with the new
+one by rank correlation. `transposition_consistency` is the share of
+predictions that move with the input.
+
+On macOS or Linux:
+
+```sh
+python scripts/explain.py --runs outputs/cross-validation-60-epochs --output outputs/explanations-cross-validation
+```
+
+On Windows, using PowerShell:
+
+```powershell
+.\.venv\Scripts\python.exe scripts/explain.py --runs outputs/cross-validation-60-epochs --output outputs/explanations-cross-validation
+```
+
+Each run's `explanations.json` records the settings and mean measures over
+its validation examples. `summary.json` averages seeds within each fold, then
+reports means and standard deviations across folds, with the paired
+Tonnetz-minus-independent-node differences.
 
 ## Tests
 
@@ -129,10 +365,21 @@ TonnetzGNN/
 │   └── settings.json
 ├── pyproject.toml
 ├── configs/
-│   └── pilot.toml
+│   ├── baseline.toml
+│   ├── chord-baseline.toml
+│   ├── chord-transposed.toml
+│   ├── folds.toml
+│   ├── node-gru.toml
+│   ├── pilot.toml
+│   └── tonnetz-gru.toml
 ├── scripts/
+│   ├── compare_seeds.py
+│   ├── evaluate.py
+│   ├── explain.py
 │   ├── inspect_notes.py
 │   ├── prepare_data.py
+│   ├── prepare_dataset.py
+│   ├── train.py
 │   └── validate_config.py
 ├── docs/
 │   ├── proposal-en.md
@@ -140,17 +387,39 @@ TonnetzGNN/
 ├── src/
 │   └── tonnetz_gnn/
 │       ├── __init__.py
+│       ├── artifacts.py
 │       ├── config.py
-│       └── data/
+│       ├── data/
+│       │   ├── __init__.py
+│       │   ├── alignment.py
+│       │   ├── harmonies.py
+│       │   ├── notes.py
+│       │   ├── preparation.py
+│       │   ├── states.py
+│       │   ├── tables.py
+│       │   └── tonnetz.py
+│       ├── evaluation/
+│       │   ├── __init__.py
+│       │   ├── baseline.py
+│       │   ├── explanations.py
+│       │   └── metrics.py
+│       ├── models/
+│       │   ├── __init__.py
+│       │   ├── gru.py
+│       │   └── tonnetz.py
+│       └── training/
 │           ├── __init__.py
-│           ├── notes.py
-│           ├── states.py
-│           └── tonnetz.py
+│           ├── baseline.py
+│           └── data.py
 ├── tests/
 │   ├── test_config.py
+│   ├── test_explanations.py
+│   ├── test_harmonies.py
+│   ├── test_models.py
 │   ├── test_notes.py
 │   ├── test_prepare_data.py
-│   └── test_tonnetz.py
+│   ├── test_tonnetz.py
+│   └── test_training.py
 ├── data/
 │   └── README.md
 ├── outputs/

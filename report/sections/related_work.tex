@@ -1,14 +1,40 @@
 \chapter{Fundamentos y trabajos relacionados}
 \label{chap:related_work}
 
-\noindent\textit{Capítulo pendiente de redacción. Su contenido se basará
-en la revisión bibliográfica.}
+\noindent\textit{Borrador. Falta el apartado sobre el Tonnetz.}
 
 \section{Representación de las relaciones armónicas y Tonnetz}
 % Explain the chosen Tonnetz and its relationship to musical harmony.
 
 \section{Redes neuronales sobre grafos y modelos de secuencias}
-% Review graph models and temporal context for chord prediction.
+
+GraphSAGE aprende representaciones de nodos a partir de sus
+características y de información agregada de sus vecinos
+\citep{hamilton2017}. En este proyecto se utiliza una capa inspirada
+en su agregación por media. Las conexiones permanecen fijas y no
+se necesita muestrear vecinos, ya que el grafo solo tiene doce nodos.
+
+La capa procesa cada acorde por separado. La GRU utiliza después
+esas representaciones en orden temporal para predecir el siguiente
+acorde. Esta combinación permite comparar el tratamiento de las
+relaciones entre notas manteniendo el mismo modelo de secuencias.
 
 \section{Evaluación de las explicaciones}
-% Define faithfulness, stability and complexity with supporting references.
+
+Una explicación asigna a cada elemento de la entrada una puntuación de
+importancia para la predicción. Que parezca razonable no garantiza que
+describa lo que hace el modelo, así que hace falta medirla. Quantus
+agrupa estas medidas en varias familias, entre ellas la fidelidad, la
+robustez y la complejidad \citep{hedstrom2023}. GraphFramEx propone
+medir la fidelidad en redes sobre grafos retirando o conservando los
+elementos señalados y observando el cambio en la predicción
+\citep{amara2022}.
+
+La fidelidad indica si los elementos señalados son los que mueven la
+predicción. Si se eliminan, la probabilidad del acorde predicho debería
+bajar más que al eliminar el mismo número de elementos al azar; si se
+conservan solo ellos, debería bajar poco. La estabilidad indica si la
+explicación cambia poco cuando la entrada cambia poco y la predicción
+se mantiene. La complejidad mide cuántos elementos hacen falta para
+recoger la mayor parte de la importancia: una explicación con menos
+elementos es más fácil de leer.
