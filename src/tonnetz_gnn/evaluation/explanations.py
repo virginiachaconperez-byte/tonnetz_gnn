@@ -1,9 +1,10 @@
 """Explain predictions by earlier chord tones and measure the explanations.
 
-Each element is one sounding tone of one earlier chord: its tone flag together
-with its root flag. Integrated gradients follow Sundararajan et al. (2017);
-fidelity follows GraphFramEx; complexity and stability follow the Quantus
-categories.
+Each element is one pitch class of one earlier chord whose tone or root flag
+is set, scored by both flags together. A root replaced by a non-chord tone,
+as in ``I6(2)``, still counts because the model receives its root flag.
+Integrated gradients follow Sundararajan et al. (2017); fidelity follows
+GraphFramEx; complexity and stability follow the Quantus categories.
 """
 
 import math
@@ -28,6 +29,11 @@ def _log_probability(
 ) -> torch.Tensor:
     log_probabilities = model(inputs, lengths).log_softmax(dim=1)
     return log_probabilities.gather(1, classes[:, None]).squeeze(1)
+
+
+def explained_elements(inputs: torch.Tensor) -> torch.Tensor:
+    """Pitch classes that sound or carry the root flag, at each earlier chord."""
+    return (inputs[..., TONES] > 0) | (inputs[..., ROOTS] > 0)
 
 
 def keep_tones(inputs: torch.Tensor, keep: torch.Tensor) -> torch.Tensor:
@@ -107,7 +113,7 @@ def _stability(
         consistent = model(shifted, lengths).argmax(dim=1) == shifted_classes
     shifted_attributions, _ = integrated_gradients(model, shifted, lengths, shifted_classes)
     expected = attributions.roll(TRANSPOSITION, dims=-1)
-    active = shifted[..., TONES] > 0
+    active = explained_elements(shifted)
     correlations = []
     for index in consistent.nonzero().flatten().tolist():
         mask = active[index]
@@ -131,7 +137,7 @@ def explain_checkpoint(checkpoint_path: Path, dataset_path: Path) -> dict:
     with torch.no_grad():
         predictions = model(inputs, lengths).argmax(dim=1)
     attributions, gap = integrated_gradients(model, inputs, lengths, predictions)
-    active = inputs[..., TONES] > 0
+    active = explained_elements(inputs)
     active_counts = active.flatten(start_dim=1).sum(dim=1)
     selected_counts = (active_counts * SELECTED_FRACTION).ceil().long().clamp(min=1)
 

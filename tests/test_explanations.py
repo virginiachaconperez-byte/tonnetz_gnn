@@ -6,7 +6,7 @@ import torch
 
 from tonnetz_gnn.data.tonnetz import PITCH_CLASSES
 from tonnetz_gnn.evaluation.explanations import (
-    _complexity, _top_elements, integrated_gradients, keep_tones,
+    _complexity, _top_elements, explained_elements, integrated_gradients, keep_tones,
 )
 from tonnetz_gnn.models.tonnetz import TonnetzChordPredictor
 from tonnetz_gnn.training.data import TONES
@@ -31,7 +31,7 @@ class ExplanationTests(unittest.TestCase):
         attributions, gap = integrated_gradients(model, inputs, lengths, classes)
 
         torch.testing.assert_close(attributions.flatten(start_dim=1).sum(dim=1), gap, atol=1e-3, rtol=0)
-        silent = inputs[..., TONES] == 0
+        silent = ~explained_elements(inputs)
         self.assertTrue(torch.all(attributions[silent] == 0))
 
         scores = torch.tensor([[[0.5, -0.3, 0.2, 0.0]], [[0.0, 0.0, 0.0, 0.0]]])
