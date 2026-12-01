@@ -1,12 +1,11 @@
 """Prepare one configured piece as timed Tonnetz states."""
 
 import argparse
-import json
 from pathlib import Path
 
+from tonnetz_gnn.artifacts import save_json
 from tonnetz_gnn.config import load_config
-from tonnetz_gnn.data.notes import load_notes
-from tonnetz_gnn.data.states import build_states
+from tonnetz_gnn.data.preparation import prepare_piece
 from tonnetz_gnn.data.tonnetz import build_tonnetz
 
 
@@ -18,38 +17,29 @@ def main() -> None:
 
     try:
         config = load_config(args.config)
-        notes_file = Path(config.dataset_path) / "notes" / f"{config.piece}.notes.tsv"
-        notes = load_notes(notes_file)
-        states = build_states(notes)
+        prepared = prepare_piece(Path(config.dataset_path), config.piece, config.context_length)
         graph = build_tonnetz()
-        state_data = [
-            {
-                "onset": str(state.onset),
-                "duration": str(state.duration),
-                "node_features": state.node_features,
-            }
-            for state in states
-        ]
         content = {
+            **prepared,
             "config": config.model_dump(),
-            "notes_file": str(notes_file),
             "time_unit": "quarter_note",
+            "prediction_task": "next_chord_before_reference_change",
             "nodes": list(graph),
             "undirected_edges": [
                 [node, neighbour]
                 for node, neighbours in graph.items()
                 for neighbour in neighbours if node < neighbour
             ],
-            "states": state_data,
         }
-        serialized = json.dumps(content, indent=2) + "\n"
-        args.output.parent.mkdir(parents=True, exist_ok=True)
-        with args.output.open("x", encoding="utf-8") as destination:
-            destination.write(serialized)
+        save_json(content, args.output)
     except (OSError, ValueError) as error:
         parser.error(str(error))
 
-    print(f"Prepared {len(notes)} note rows as {len(states)} Tonnetz states.")
+    print(f"Prepared {prepared['note_count']} note rows as {len(prepared['states'])} Tonnetz states.")
+    print(
+        f"Aligned {len(prepared['harmonies'])} reference chords "
+        f"into {len(prepared['examples'])} prediction examples."
+    )
     print(f"Saved to {args.output}")
 
 

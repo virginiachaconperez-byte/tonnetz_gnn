@@ -23,6 +23,14 @@ NOTES = (
     "64\t2\t1\t1\t1\t\t\n"
     "65\t3\t0\t1\t1\tgrace16\t\n"
 )
+HARMONIES = (
+    "quarterbeats\tduration_qb\tlabel\tchord\tglobalkey\tlocalkey\troot\tchord_type"
+    "\tchord_tones\tadded_tones\n"
+    "0\t1\tI\tI\tC\tI\t0\tM\t0, 4, 1\t\n"
+    "1\t1.5\tI6\tI6\tC\tI\t0\tM\t4, 1, 0\t\n"
+    "5/2\t0.5\tiii\tiii\tC\tI\t4\tm\t4, 1, 5\t\n"
+    "3\t1\tIV\tI\tC\tIV\t0\tM\t0, 4, 1\t\n"
+)
 MASKS = {
     "C": [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
     "C+D": [1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0],
@@ -44,6 +52,9 @@ class PreparationTests(unittest.TestCase):
         self.config.write_text(CONFIG, encoding="utf-8")
         self.notes_file.parent.mkdir(parents=True)
         self.notes_file.write_text(NOTES, encoding="utf-8")
+        self.harmonies_file = self.root / "corpus/harmonies/example.harmonies.tsv"
+        self.harmonies_file.parent.mkdir(parents=True)
+        self.harmonies_file.write_text(HARMONIES, encoding="utf-8")
         self.command = [
             sys.executable, str(PROJECT_ROOT / "scripts/prepare_data.py"),
             "--config", str(self.config), "--output", str(self.output),
@@ -76,6 +87,25 @@ class PreparationTests(unittest.TestCase):
             for onset, duration, notes in expected
         ])
         self.assertEqual(self.notes_file.read_text(encoding="utf-8"), NOTES)
+        self.assertEqual(self.harmonies_file.read_text(encoding="utf-8"), HARMONIES)
+        self.assertEqual(
+            [(chord["root"], chord["chord_type"]) for chord in prepared["harmonies"]],
+            [(0, "M"), (0, "M"), (4, "m"), (5, "M")],
+        )
+        examples = prepared["examples"]
+        self.assertEqual(
+            [(example["query_time"], example["target_harmony_index"]) for example in examples],
+            [("5/2", 2), ("3", 3)],
+        )
+        for example in examples:
+            self.assertLessEqual(len(example["context"]), 8)
+            for state in example["context"]:
+                onset = Fraction(state["onset"])
+                duration = Fraction(state["duration"])
+                self.assertLess(onset, Fraction(example["query_time"]))
+                self.assertLessEqual(onset + duration, Fraction(example["query_time"]))
+        self.assertEqual(examples[0]["context"][-1]["duration"], "1/2")
+        self.assertEqual(examples[1]["context"][-1]["node_features"], MASKS["E"])
 
         self.config.write_text(CONFIG.replace("seed = 42", "seed = 7"), encoding="utf-8")
         result = subprocess.run(self.command, cwd=self.root, capture_output=True, text=True)

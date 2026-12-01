@@ -1,9 +1,10 @@
 """Read DCML note tables without changing their score timing."""
 
-import csv
 from dataclasses import dataclass
 from fractions import Fraction
 from pathlib import Path
+
+from tonnetz_gnn.data.tables import outside_timeline, read_rows
 
 REQUIRED_COLUMNS = {"midi", "quarterbeats", "duration_qb", "staff", "voice", "gracenote", "tied"}
 
@@ -32,8 +33,6 @@ class Note:
 
 
 def _parse_note(row: dict[str, str]) -> Note:
-    if None in row or None in row.values():
-        raise ValueError("Row does not match the header")
     return Note(
         midi=int(row["midi"]),
         onset=Fraction(row["quarterbeats"]),
@@ -46,24 +45,18 @@ def _parse_note(row: dict[str, str]) -> Note:
 
 
 def load_notes(path: Path) -> list[Note]:
-    """Load note rows in file order, preserving grace notes and tie markers."""
-    notes = []
-    with path.open(encoding="utf-8", newline="") as source:
-        reader = csv.DictReader(source, delimiter="\t", strict=True)
-        try:
-            columns = reader.fieldnames
-            if columns is None:
-                raise ValueError("Missing table header")
-            missing = REQUIRED_COLUMNS.difference(columns)
-            if missing:
-                raise ValueError(f"Missing columns: {', '.join(sorted(missing))}")
-            if len(columns) != len(set(columns)):
-                raise ValueError("Duplicate column names")
+    """Load note rows in file order, preserving grace notes and tie markers.
 
-            for row in reader:
-                notes.append(_parse_note(row))
-        except (csv.Error, ValueError, ZeroDivisionError) as error:
-            raise ValueError(f"{path}:{reader.line_num}: {error}") from error
+    Notes inside first endings are skipped, as in the harmony tables.
+    """
+    notes = []
+    for line, row in read_rows(path, REQUIRED_COLUMNS):
+        if outside_timeline(row):
+            continue
+        try:
+            notes.append(_parse_note(row))
+        except (ValueError, ZeroDivisionError) as error:
+            raise ValueError(f"{path}:{line}: {error}") from error
 
     if not notes:
         raise ValueError(f"{path}: no note rows")

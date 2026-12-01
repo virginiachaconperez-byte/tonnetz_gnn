@@ -1,0 +1,15 @@
+# Twelve shifted training copies; validation and test remain in their original keys.
+dataset_path = "data/raw/dcml-mozart"
+train_pieces = ["K279-1", "K280-1", "K281-1"]
+validation_pieces = ["K283-1"]
+test_pieces = ["K284-1"]
+chord_types = ["M", "m", "o", "Mm7", "mm7", "o7", "%7", "Ger"]
+input_representation = "chords"
+transpose_training = true
+seed = 42
+context_length = 8
+hidden_size = 32
+# Twelve times the original batch size keeps the number of model updates equal.
+batch_size = 384
+learning_rate = 0.001
+epochs = 20
