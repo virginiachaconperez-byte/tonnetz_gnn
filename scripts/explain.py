@@ -10,6 +10,7 @@ from pathlib import Path
 import statistics
 
 from tonnetz_gnn.artifacts import save_json
+from tonnetz_gnn.cli import error_message
 from tonnetz_gnn.evaluation.explanations import explain_checkpoint
 from tonnetz_gnn.evaluation.summary import FOLD_STD, PAIRED, per_fold
 
@@ -68,7 +69,7 @@ def main() -> None:
         summary = _summarize(fold_means, plan["folds"], plan["seeds"])
         save_json(summary, args.output / "summary.json")
     except (OSError, ValueError, KeyError, TypeError) as error:
-        parser.error(str(error))
+        parser.error(error_message(error))
 
     for name, metrics in summary["models"].items():
         cells = ", ".join(f"{metric} {values['mean']:.4f}" for metric, values in metrics.items())

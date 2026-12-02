@@ -11,6 +11,7 @@ from pathlib import Path
 import torch
 
 from tonnetz_gnn.artifacts import save_text
+from tonnetz_gnn.cli import error_message
 from tonnetz_gnn.data.tonnetz import PITCH_CLASSES
 from tonnetz_gnn.evaluation.baseline import load_run
 from tonnetz_gnn.evaluation.explanations import explained_elements, integrated_gradients
@@ -154,7 +155,7 @@ def main() -> None:
         labels = _context_labels(dataset, config, index)
         save_text(_draw(models, split, index, labels), args.output)
     except (OSError, ValueError, KeyError) as error:
-        parser.error(str(error))
+        parser.error(error_message(error))
 
     location = split.locations[index]
     target = classes[split.targets[index].item()]

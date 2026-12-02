@@ -3,6 +3,7 @@
 import argparse
 from pathlib import Path
 
+from tonnetz_gnn.cli import error_message
 from tonnetz_gnn.data.notes import load_notes
 
 
@@ -14,7 +15,7 @@ def main() -> None:
     try:
         notes = load_notes(args.notes)
     except (OSError, ValueError) as error:
-        parser.error(str(error))
+        parser.error(error_message(error))
 
     first_onset = min(note.onset for note in notes)
     last_end = max(note.onset + note.duration for note in notes)

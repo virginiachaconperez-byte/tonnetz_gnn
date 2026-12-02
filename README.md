@@ -410,6 +410,7 @@ TonnetzGNN/
 │   └── tonnetz_gnn/
 │       ├── __init__.py
 │       ├── artifacts.py
+│       ├── cli.py
 │       ├── config.py
 │       ├── data/
 │       │   ├── __init__.py

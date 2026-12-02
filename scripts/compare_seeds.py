@@ -7,6 +7,7 @@ import argparse
 from pathlib import Path
 
 from tonnetz_gnn.artifacts import save_json
+from tonnetz_gnn.cli import error_message
 from tonnetz_gnn.config import BaselineConfig, load_baseline_config, load_fold_plan
 from tonnetz_gnn.data.preparation import prepare_dataset
 from tonnetz_gnn.evaluation.baseline import evaluate_checkpoint
@@ -141,7 +142,7 @@ def main() -> None:
             summary = _cross_validate(configs, overrides, args.folds, args.output)
         save_json(summary, args.output / "summary.json")
     except (OSError, ValueError, KeyError, TypeError) as error:
-        parser.error(str(error))
+        parser.error(error_message(error))
 
     for name, metrics in summary["models"].items():
         cells = ", ".join(

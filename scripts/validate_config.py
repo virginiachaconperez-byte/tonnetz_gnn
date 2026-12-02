@@ -3,6 +3,7 @@
 import argparse
 from pathlib import Path
 
+from tonnetz_gnn.cli import error_message
 from tonnetz_gnn.config import load_config, save_config
 
 
@@ -16,7 +17,7 @@ def main() -> None:
         config = load_config(args.config)
         save_config(config, args.output)
     except (OSError, ValueError) as error:
-        parser.error(str(error))
+        parser.error(error_message(error))
 
     print(f"Validated settings saved to {args.output}")
 

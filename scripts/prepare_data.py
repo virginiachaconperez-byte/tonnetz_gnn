@@ -4,6 +4,7 @@ import argparse
 from pathlib import Path
 
 from tonnetz_gnn.artifacts import save_json
+from tonnetz_gnn.cli import error_message
 from tonnetz_gnn.config import load_config
 from tonnetz_gnn.data.preparation import prepare_piece
 from tonnetz_gnn.data.tonnetz import build_tonnetz
@@ -33,7 +34,7 @@ def main() -> None:
         }
         save_json(content, args.output)
     except (OSError, ValueError) as error:
-        parser.error(str(error))
+        parser.error(error_message(error))
 
     print(f"Prepared {prepared['note_count']} note rows as {len(prepared['states'])} Tonnetz states.")
     print(

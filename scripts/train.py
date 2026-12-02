@@ -3,6 +3,7 @@
 import argparse
 from pathlib import Path
 
+from tonnetz_gnn.cli import error_message
 from tonnetz_gnn.config import load_baseline_config
 from tonnetz_gnn.training.baseline import fit_baseline
 
@@ -17,7 +18,7 @@ def main() -> None:
         config = load_baseline_config(args.config)
         summary = fit_baseline(config, args.dataset, args.output)
     except (OSError, ValueError, KeyError, TypeError) as error:
-        parser.error(str(error))
+        parser.error(error_message(error))
     print(f"Saved checkpoint from epoch {summary['best_epoch']} to {args.output}")
 
 
