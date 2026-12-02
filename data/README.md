@@ -60,8 +60,10 @@ Their timing follows the table; no performance duration or order within a group
 is inferred.
 
 The timeline starts at score position 0 and ends at the last note end, including
-zero-duration notes. Rests inside this span have all nodes inactive. Repeated
-sections remain as written in the score.
+zero-duration notes. Rests inside this span have all nodes inactive. Repeats
+are not unfolded. Notes inside first endings are skipped, as in the harmony
+tables, because the corpus's `quarterbeats` timeline follows only the final
+endings.
 
 ## Reference chords and prediction examples
 

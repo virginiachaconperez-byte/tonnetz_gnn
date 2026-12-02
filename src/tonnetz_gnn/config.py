@@ -89,14 +89,15 @@ class FoldPlan(BaseModel):
 
     test_pieces: list[MozartPiece] = Field(min_length=1)
     chord_types: list[ChordType] = Field(min_length=1)
-    folds: list[list[MozartPiece]] = Field(min_length=2)
+    folds: list[Annotated[list[MozartPiece], Field(min_length=1)]] = Field(min_length=2)
 
     @model_validator(mode="after")
     def validate_folds(self) -> Self:
-        if any(not fold for fold in self.folds):
-            raise ValueError("Every fold needs at least one piece")
         groups = [*self.folds, self.test_pieces]
-        sonatas = [_sonata(piece) for group in groups for piece in group]
+        pieces = [piece for group in groups for piece in group]
+        if len(pieces) != len(set(pieces)):
+            raise ValueError("Each piece must appear exactly once")
+        sonatas = [sonata for group in groups for sonata in {_sonata(piece) for piece in group}]
         if len(sonatas) != len(set(sonatas)):
             raise ValueError("Each sonata must appear in exactly one fold or the test pieces")
         _require_unique_types(self.chord_types)

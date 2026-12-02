@@ -24,11 +24,23 @@ TRANSPOSITION = 1
 MIN_RANKED_ELEMENTS = 3
 
 
+def _class_log_probability(logits: torch.Tensor, classes: torch.Tensor) -> torch.Tensor:
+    return logits.log_softmax(dim=1).gather(1, classes[:, None]).squeeze(1)
+
+
+def _predict(
+    model: GRUChordPredictor, inputs: torch.Tensor, lengths: torch.Tensor,
+) -> tuple[torch.Tensor, torch.Tensor]:
+    """Predicted classes and their probabilities."""
+    logits = model.predict_logits(inputs, lengths)
+    predictions = logits.argmax(dim=1)
+    return predictions, _class_log_probability(logits, predictions).exp()
+
+
 def _log_probability(
     model: GRUChordPredictor, inputs: torch.Tensor, lengths: torch.Tensor, classes: torch.Tensor,
 ) -> torch.Tensor:
-    log_probabilities = model(inputs, lengths).log_softmax(dim=1)
-    return log_probabilities.gather(1, classes[:, None]).squeeze(1)
+    return _class_log_probability(model(inputs, lengths), classes)
 
 
 def explained_elements(inputs: torch.Tensor) -> torch.Tensor:
@@ -51,6 +63,8 @@ def integrated_gradients(
 
     The baseline keeps chord types and durations and silences all tones.
     """
+    if inputs.shape[-1] <= ROOTS.stop:
+        raise ValueError("Explanations need chord inputs, whose tones are the explained elements")
     baseline = keep_tones(inputs, torch.zeros_like(inputs[..., TONES]))
     gradient_sum = torch.zeros_like(inputs)
     for step in range(INTEGRATION_STEPS):
@@ -75,11 +89,10 @@ def _top_elements(scores: torch.Tensor, active: torch.Tensor, counts: torch.Tens
 
 def _fidelity(
     model: GRUChordPredictor, inputs: torch.Tensor, lengths: torch.Tensor,
-    classes: torch.Tensor, selected: torch.Tensor,
+    classes: torch.Tensor, original: torch.Tensor, selected: torch.Tensor,
 ) -> tuple[torch.Tensor, torch.Tensor]:
     """Probability lost when removing the selected tones, and when keeping only them."""
     with torch.no_grad():
-        original = _log_probability(model, inputs, lengths, classes).exp()
         removed = _log_probability(model, keep_tones(inputs, ~selected), lengths, classes).exp()
         kept = _log_probability(model, keep_tones(inputs, selected), lengths, classes).exp()
     return original - removed, original - kept
@@ -109,18 +122,20 @@ def _stability(
     """Rank agreement after transposition, for predictions that transpose with the input."""
     shifted = transpose_inputs(inputs, TRANSPOSITION)
     shifted_classes = transpose_classes(predictions, TRANSPOSITION, type_count)
-    with torch.no_grad():
-        consistent = model(shifted, lengths).argmax(dim=1) == shifted_classes
+    shifted_predictions, _ = _predict(model, shifted, lengths)
+    consistent = shifted_predictions == shifted_classes
     shifted_attributions, _ = integrated_gradients(model, shifted, lengths, shifted_classes)
     expected = attributions.roll(TRANSPOSITION, dims=-1)
     active = explained_elements(shifted)
-    correlations = []
-    for index in consistent.nonzero().flatten().tolist():
-        mask = active[index]
-        if mask.sum() < MIN_RANKED_ELEMENTS:
-            continue
-        correlations.append(
-            _rank_correlation(expected[index][mask], shifted_attributions[index][mask]),
+    correlations = [
+        _rank_correlation(expected[index][active[index]], shifted_attributions[index][active[index]])
+        for index in consistent.nonzero().flatten().tolist()
+        if active[index].sum() >= MIN_RANKED_ELEMENTS
+    ]
+    if not correlations:
+        raise ValueError(
+            f"No transposition-consistent prediction has {MIN_RANKED_ELEMENTS} or more elements;"
+            " stability is undefined",
         )
     return correlations, int(consistent.sum())
 
@@ -129,13 +144,9 @@ def explain_checkpoint(checkpoint_path: Path, dataset_path: Path) -> dict:
     """Explain validation predictions only; test pieces stay untouched."""
     split_name = "validation"
     _, model, config, _, dataset_hash, split = load_run(checkpoint_path, dataset_path, split_name)
-    if config.input_representation != "chords":
-        raise ValueError("Explanations need chord inputs, whose tones are the explained elements")
-    model.eval()
     inputs, lengths = split.inputs, split.lengths
 
-    with torch.no_grad():
-        predictions = model(inputs, lengths).argmax(dim=1)
+    predictions, original = _predict(model, inputs, lengths)
     attributions, gap = integrated_gradients(model, inputs, lengths, predictions)
     active = explained_elements(inputs)
     active_counts = active.flatten(start_dim=1).sum(dim=1)
@@ -143,7 +154,7 @@ def explain_checkpoint(checkpoint_path: Path, dataset_path: Path) -> dict:
 
     def fidelity_of(scores: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
         selected = _top_elements(scores, active, selected_counts)
-        return _fidelity(model, inputs, lengths, predictions, selected)
+        return _fidelity(model, inputs, lengths, predictions, original, selected)
 
     necessity, sufficiency = fidelity_of(attributions)
     generator = torch.Generator().manual_seed(0)
@@ -157,8 +168,6 @@ def explain_checkpoint(checkpoint_path: Path, dataset_path: Path) -> dict:
     correlations, consistent = _stability(
         model, inputs, lengths, predictions, attributions, len(config.chord_types),
     )
-    if not correlations:
-        raise ValueError("No prediction transposes with its input; stability is undefined")
     completeness_error = (attributions.flatten(start_dim=1).sum(dim=1) - gap).abs()
     return {
         "model": config.architecture,

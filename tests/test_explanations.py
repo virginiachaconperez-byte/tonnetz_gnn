@@ -1,4 +1,4 @@
-"""Attributions add up to the prediction change; complexity and top-k selection count tones."""
+"""Attributions add up to the prediction change and cover sounding tones and implied roots."""
 
 import unittest
 
@@ -9,7 +9,7 @@ from tonnetz_gnn.evaluation.explanations import (
     _complexity, _top_elements, explained_elements, integrated_gradients, keep_tones,
 )
 from tonnetz_gnn.models.tonnetz import TonnetzChordPredictor
-from tonnetz_gnn.training.data import TONES
+from tonnetz_gnn.training.data import CHORD_TYPE_AND_DURATION, TONES
 
 
 class ExplanationTests(unittest.TestCase):
@@ -25,6 +25,7 @@ class ExplanationTests(unittest.TestCase):
         inputs[:, :, 2 * PITCH_CLASSES] = 1
         inputs[:, :, -1] = 2
         inputs[2, 1] = 0
+        inputs[1, 0, 0] = 0
         lengths = torch.tensor([2, 2, 1])
         classes = torch.tensor([0, 5, 9])
 
@@ -33,6 +34,11 @@ class ExplanationTests(unittest.TestCase):
         torch.testing.assert_close(attributions.flatten(start_dim=1).sum(dim=1), gap, atol=1e-3, rtol=0)
         silent = ~explained_elements(inputs)
         self.assertTrue(torch.all(attributions[silent] == 0))
+        implied_root = (1, 0, 0)
+        self.assertFalse(silent[implied_root])
+        self.assertNotEqual(attributions[implied_root].item(), 0)
+        with self.assertRaisesRegex(ValueError, "chord inputs"):
+            integrated_gradients(model, torch.zeros(1, 1, PITCH_CLASSES + 1), lengths[:1], classes[:1])
 
         scores = torch.tensor([[[0.5, -0.3, 0.2, 0.0]], [[0.0, 0.0, 0.0, 0.0]]])
         sounding = torch.tensor([[[True, True, True, False]], [[True, True, False, False]]])
@@ -42,7 +48,9 @@ class ExplanationTests(unittest.TestCase):
 
         silenced = keep_tones(inputs, torch.zeros_like(inputs[..., TONES]))
         self.assertTrue(torch.all(silenced[..., : 2 * PITCH_CLASSES] == 0))
-        torch.testing.assert_close(silenced[..., 2 * PITCH_CLASSES:], inputs[..., 2 * PITCH_CLASSES:])
+        torch.testing.assert_close(
+            silenced[..., CHORD_TYPE_AND_DURATION], inputs[..., CHORD_TYPE_AND_DURATION],
+        )
 
 
 if __name__ == "__main__":

@@ -241,8 +241,10 @@ comunicación da 1{,}02, 0{,}34, $-$2{,}04, 4{,}76 y $-$0{,}68 puntos de
 acierto. La media es de 0{,}68 puntos, unos dos objetivos, con una
 desviación de 2{,}56. La pérdida logarítmica media es prácticamente la
 misma en los dos modelos; la diferencia es de 0{,}0006. Los dos modelos de
-nodos superan a la GRU directa en Top-3 y en pérdida logarítmica, pero
-no en acierto, y ninguna ventaja es mayor que la variación entre semillas.
+nodos superan a la GRU directa en Top-3 y en pérdida logarítmica. En
+acierto, el modelo con Tonnetz queda 0{,}14 puntos por encima de la GRU
+directa y la variante sin comunicación, 0{,}54 por debajo. Ninguna de
+estas diferencias es mayor que la variación entre semillas.
 
 \section{Validación cruzada entre sonatas}
 
@@ -256,11 +258,11 @@ en un solo grupo. \texttt{K284-1} sigue apartada y no se evalúa.
 
 Estos movimientos contienen cinco tipos de acorde que no estaban en el
 vocabulario: séptima mayor (\texttt{MM7}), sexta italiana (\texttt{It}),
-séptima aumentada (\texttt{+7}), tríada aumentada (\texttt{+}) y sexta
-francesa (\texttt{Fr}). Con ellos hay 13 tipos y 156 clases, y los
+tríada aumentada con séptima menor (\texttt{+7}), tríada aumentada
+(\texttt{+}) y sexta francesa (\texttt{Fr}). Con ellos hay 13 tipos y 156 clases, y los
 modelos de nodos pasan a tener 14\,384 parámetros. Por eso estos
 resultados no se comparan directamente con los anteriores. El lector de
-armonías omite ahora las marcas de cadencia sin acorde y de duración
+armonías omite las marcas de cadencia sin acorde y de duración
 nula, como \texttt{|HC}, porque la cadencia pertenece al acorde que ya
 suena. También omite los acordes de las primeras casillas de repetición
 de \texttt{K331-1}, que no tienen posición en la línea temporal del
@@ -367,9 +369,10 @@ media, 26 notas en sus acordes anteriores.
     \hline
   \end{tabular}
   \caption{Complejidad y estabilidad. La complejidad se da en notas y
-  como porcentaje de las que suenan. «Transportadas» es la proporción de
-  predicciones que suben un semitono con la entrada. La estabilidad es la correlación de
-  rangos media, con la desviación entre grupos.}
+  como porcentaje de los elementos explicados. «Transportadas» es la
+  proporción de predicciones que suben un semitono con la entrada. La
+  estabilidad es la correlación de rangos media, con la desviación entre
+  grupos.}
   \label{tab:explanation_stability}
 \end{table}
 
@@ -377,8 +380,8 @@ Las explicaciones de los tres modelos son fieles en este sentido. Al
 silenciar las notas señaladas, la probabilidad baja entre tres y cuatro
 veces más que con notas elegidas al azar. Al conservar solo ese 20\,\%,
 se pierden entre 0{,}05 y 0{,}09 de probabilidad; con una selección al
-azar del mismo tamaño se pierden entre 0{,}35 y 0{,}38. La GRU directa obtiene la menor pérdida al
-conservar solo las notas señaladas.
+azar del mismo tamaño se pierden entre 0{,}35 y 0{,}38. La GRU directa
+obtiene la menor pérdida al conservar solo las notas señaladas.
 
 Las explicaciones no son escuetas: hacen falta unas doce notas, casi la
 mitad de las que suenan, para reunir el 80\,\% de la atribución. La
@@ -403,15 +406,15 @@ los tres modelos predicen bien. El objetivo es la tónica, sol mayor
 notas de ese último acorde (do, re, fa sostenido y la, la séptima de
 dominante de sol) son las que más empujan hacia la predicción. Los
 modelos difieren en los acordes anteriores. El modelo con Tonnetz da
-peso negativo a algunas notas que los otros dos tratan como apoyo,
-como el sol y el si de \texttt{I6}.
+peso negativo al sol y al si de \texttt{I6}; en los otros dos, ese sol
+favorece la predicción.
 
 \begin{figure}[htbp]
   \centering
   \resizebox{\textwidth}{!}{\input{figures/explanation-example.tex}}
   \caption{Gradientes integrados para la predicción de \texttt{I} en la
-  negra 20 de \texttt{K283-1}, contada desde el inicio de la partitura. Cada fila es
-  uno de los ocho acordes anteriores, del más antiguo al más reciente;
+  negra 20 de \texttt{K283-1}, contada desde el inicio de la partitura.
+  Cada fila es uno de los ocho acordes anteriores, del más antiguo al más reciente;
   cada columna, una clase de altura. Solo se colorean las notas que
   suenan. El azul indica que la nota favorece el acorde predicho y el
   rojo que lo desfavorece. Cada panel se escala por su mayor valor
@@ -468,12 +471,13 @@ final, y un modelo que tarda en empezar a aprender, como la variante
 sin comunicación con la semilla 3, sale perjudicado. Con 1260
 actualizaciones las diferencias entre los dos modelos de nodos casi
 desaparecen. Al elegir la mejor de 60 épocas, la validación interviene
-más en la selección y sus puntuaciones pueden ser algo optimistas; el
-efecto es el mismo para los tres modelos. Estos resultados no muestran
+más en la selección y sus puntuaciones pueden ser algo optimistas. El
+procedimiento es el mismo para los tres modelos, aunque no se sabe si el
+sesgo lo es. Estos resultados no muestran
 una mejora atribuible al Tonnetz.
 
-La validación cruzada valida una vez cada uno de los 17 movimientos, pero
-todos son primeros movimientos de sonatas para piano del mismo compositor.
+En la validación cruzada, cada uno de los 17 movimientos se valida una
+vez, pero todos son primeros movimientos de sonatas para piano del mismo compositor.
 Las puntuaciones siguen siendo algo optimistas, porque la época se elige
 con el mismo grupo que se evalúa. Si no hubiera diferencia real entre los
 dos modelos de nodos, cinco signos iguales en la pérdida aparecerían por

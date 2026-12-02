@@ -8,6 +8,10 @@ from tempfile import TemporaryDirectory
 import tomllib
 import unittest
 
+from pydantic import ValidationError
+
+from tonnetz_gnn.config import FoldPlan
+
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 VALID_TOML = (
     'dataset_path = "data/raw/dcml-mozart"\npiece = "K279-1"\n'
@@ -41,6 +45,17 @@ class ConfigTests(unittest.TestCase):
         self.assertTrue(result.stderr.strip())
         self.assertNotIn("Traceback", result.stderr)
         self.assertEqual(self.output.read_bytes(), snapshot)
+
+    def test_fold_plan(self):
+        plan = {"test_pieces": ["K284-1"], "chord_types": ["M"],
+                "folds": [["K279-1", "K279-2"], ["K280-1"]]}
+        self.assertEqual(len(FoldPlan.model_validate(plan).folds), 2)
+        for name, folds in {
+            "sonata in two folds": [["K279-1"], ["K279-2"]],
+            "empty fold": [["K279-1"], []],
+        }.items():
+            with self.subTest(case=name), self.assertRaises(ValidationError):
+                FoldPlan.model_validate({**plan, "folds": folds})
 
     def test_invalid_configs(self):
         cases = {

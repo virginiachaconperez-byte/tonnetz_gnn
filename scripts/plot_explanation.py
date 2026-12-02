@@ -6,14 +6,15 @@ predict correctly. Each panel is scaled by its own largest absolute score.
 """
 
 import argparse
-import json
 from pathlib import Path
 
 import torch
 
+from tonnetz_gnn.artifacts import save_text
 from tonnetz_gnn.data.tonnetz import PITCH_CLASSES
 from tonnetz_gnn.evaluation.baseline import load_run
 from tonnetz_gnn.evaluation.explanations import explained_elements, integrated_gradients
+from tonnetz_gnn.training.data import load_dataset
 
 FOLD = "fold-5"
 SEED = 1
@@ -49,8 +50,8 @@ def _box(x: float, y: float) -> str:
     return f"({x + inset:.3f},{y + inset:.3f}) rectangle ({x + CELL - inset:.3f},{y + CELL - inset:.3f})"
 
 
-def _panel(attributions: torch.Tensor, sounding: torch.Tensor, left: float, title: str) -> list[str]:
-    scale = attributions[sounding].abs().max().item()
+def _panel(attributions: torch.Tensor, elements: torch.Tensor, left: float, title: str) -> list[str]:
+    scale = attributions[elements].abs().max().item()
     if scale == 0:
         raise ValueError(f"{title}: every attribution is zero, so there is nothing to draw")
     top = attributions.shape[0] * CELL
@@ -62,7 +63,7 @@ def _panel(attributions: torch.Tensor, sounding: torch.Tensor, left: float, titl
         y = top - (step + 1) * CELL
         for pitch, value in enumerate(row.tolist()):
             box = _box(left + pitch * CELL, y)
-            if sounding[step, pitch]:
+            if elements[step, pitch]:
                 lines.append(f"\\fill[{_cell_color(value / scale)}, rounded corners=0.5pt] {box};")
             else:
                 lines.append(f"\\draw[grid, line width=0.2pt] {box};")
@@ -92,60 +93,53 @@ def _figure(panels: list[str], labels: list[str], total_width: float) -> str:
     return "\n".join(lines) + "\n"
 
 
-def _load_models(runs: Path):
-    """Restore the three models and check that they share one validation split."""
+def _load_models(dataset: Path, runs: Path):
+    """Restore the three models; they share one fold dataset, so only classes can differ."""
     models = {}
     shared = None
     for name in MODELS:
         checkpoint = runs / FOLD / name / f"seed-{SEED}" / "checkpoint.pt"
-        dataset = runs / FOLD / "dataset.json"
         _, model, config, classes, _, split = load_run(checkpoint, dataset, "validation")
-        models[name] = model.eval()
+        models[name] = model
         if shared is None:
-            shared = (config.context_length, classes, split)
-        elif classes != shared[1] or not torch.equal(split.targets, shared[2].targets):
-            raise ValueError("The three runs must share chord classes and validation targets")
-    return models, *shared
+            shared = config, classes, split
+        elif classes != shared[1]:
+            raise ValueError("The three runs must share chord classes")
+    config, classes, split = shared
+    return models, config, classes, split
 
 
 def _pick_example(models: dict, context_length: int, split) -> int:
     """Apply the selection rule from the module docstring."""
     in_piece = torch.tensor([location["piece"] == PIECE for location in split.locations])
     candidates = in_piece & (split.lengths == context_length)
-    with torch.no_grad():
-        for model in models.values():
-            predictions = model(split.inputs, split.lengths).argmax(dim=1)
-            candidates &= predictions == split.targets
+    for model in models.values():
+        candidates &= model.predict_logits(split.inputs, split.lengths).argmax(dim=1) == split.targets
     if not candidates.any():
         raise ValueError("No example matches the selection rule")
     return int(candidates.nonzero()[0])
 
 
-def _context_labels(dataset: Path, location: dict) -> list[str]:
-    content = json.loads(dataset.read_text(encoding="utf-8"))
-    for piece in content["splits"]["validation"]:
-        if piece["piece"] != location["piece"]:
-            continue
-        for example in piece["examples"]:
-            if example["query_time"] == location["query_time"]:
-                return [chord["source_label"] for chord in example["context"]]
-    raise ValueError("Example not found in the dataset")
+def _context_labels(dataset: Path, config, index: int) -> list[str]:
+    """Labels of the earlier chords, in the example order that encode_split uses."""
+    content, _ = load_dataset(dataset, config)
+    examples = [example for piece in content["splits"]["validation"] for example in piece["examples"]]
+    return [chord["source_label"] for chord in examples[index]["context"]]
 
 
-def _draw(runs: Path, models: dict, split, index: int) -> tuple[str, list[str]]:
+def _draw(models: dict, split, index: int, labels: list[str]) -> str:
     example = slice(index, index + 1)
     inputs, lengths, target = split.inputs[example], split.lengths[example], split.targets[example]
-    sounding = explained_elements(inputs)[0]
+    elements = explained_elements(inputs)[0]
+    panel_width = PITCH_CLASSES * CELL
 
     panels = []
     for position, (name, title) in enumerate(MODELS.items()):
         attributions, _ = integrated_gradients(models[name], inputs, lengths, target)
-        left = position * (PITCH_CLASSES * CELL + PANEL_GAP)
-        panels += _panel(attributions[0], sounding, left, title)
+        panels += _panel(attributions[0], elements, position * (panel_width + PANEL_GAP), title)
 
-    labels = _context_labels(runs / FOLD / "dataset.json", split.locations[index])
-    total_width = len(MODELS) * PITCH_CLASSES * CELL + (len(MODELS) - 1) * PANEL_GAP
-    return _figure(panels, labels, total_width), labels
+    total_width = len(MODELS) * (panel_width + PANEL_GAP) - PANEL_GAP
+    return _figure(panels, labels, total_width)
 
 
 def main() -> None:
@@ -153,13 +147,12 @@ def main() -> None:
     parser.add_argument("--runs", type=Path, required=True, help="Cross-validation output directory.")
     parser.add_argument("--output", type=Path, required=True, help="New TikZ file.")
     args = parser.parse_args()
+    dataset = args.runs / FOLD / "dataset.json"
     try:
-        models, context_length, classes, split = _load_models(args.runs)
-        index = _pick_example(models, context_length, split)
-        figure, labels = _draw(args.runs, models, split, index)
-        args.output.parent.mkdir(parents=True, exist_ok=True)
-        with args.output.open("x", encoding="utf-8") as destination:
-            destination.write(figure)
+        models, config, classes, split = _load_models(dataset, args.runs)
+        index = _pick_example(models, config.context_length, split)
+        labels = _context_labels(dataset, config, index)
+        save_text(_draw(models, split, index, labels), args.output)
     except (OSError, ValueError, KeyError) as error:
         parser.error(str(error))
 
