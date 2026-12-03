@@ -8,7 +8,9 @@ The project prepares next-chord examples from annotated scores. GRU baselines
 can use earlier notes or earlier chord labels. The Tonnetz GNN + GRU and its
 control without communication between nodes use earlier chord labels.
 Explanations attribute each prediction to the tones of the earlier chords and
-are measured for faithfulness, stability and complexity.
+are measured for faithfulness, stability and complexity. Further experiments
+recognise chords and detect chord changes from the notes themselves, and a
+local 3D explorer shows the Tonnetz, its dual and the models' explanations.
 
 ## Installation
 
@@ -384,6 +386,71 @@ On Windows, using PowerShell:
 
 Pieces that the harmony reader rejects are listed in the output.
 
+### Romantic piano corpus
+
+`configs/folds-romantic.toml` cross-validates the DCML Romantic piano corpus
+(see the [dataset instructions](data/README.md)): 261 usable pieces from 214
+works, dealt round-robin into six groups after sorting subcorpora and works by
+name. Groups 1-5 are the folds; group 6 is the test split and is not
+evaluated. Pieces are named with their subcorpus, as in
+`chopin_mazurkas/BI16-1`. Twenty epochs keep the number of updates close to
+the 60-epoch Mozart runs. `configs/graphs-romantic.toml` repeats the graph
+comparison with five graphs. On macOS or Linux:
+
+```sh
+python scripts/compare_seeds.py --folds configs/folds-romantic.toml --output outputs/cross-validation-romantic --epochs 20 --jobs 5
+python scripts/compare_seeds.py --folds configs/folds-romantic.toml --graphs configs/graphs-romantic.toml --output outputs/graphs-romantic --epochs 20 --jobs 5
+```
+
+On Windows, using PowerShell:
+
+```powershell
+.\.venv\Scripts\python.exe scripts/compare_seeds.py --folds configs/folds-romantic.toml --output outputs/cross-validation-romantic --epochs 20 --jobs 5
+.\.venv\Scripts\python.exe scripts/compare_seeds.py --folds configs/folds-romantic.toml --graphs configs/graphs-romantic.toml --output outputs/graphs-romantic --epochs 20 --jobs 5
+```
+
+Most of the three original models still improved at epoch 20, so their
+Romantic scores are a lower bound.
+
+### Tonnetz steps across music history
+
+`scripts/tonnetz_history.py` runs the chord-change measures per composer of
+the DCML Distant Listening Corpus and relates each composer's excess over
+shuffled order to the median composition year of their dated pieces. Only
+composers with at least 100 changes between triads enter the rank
+correlation. On macOS or Linux:
+
+```sh
+python scripts/tonnetz_history.py --metadata data/raw/dcml-distant-listening/distant_listening_corpus.metadata.tsv --exclude "^mozart_piano_sonatas/K284-" --output outputs/tonnetz-moves/history.json
+```
+
+On Windows, using PowerShell:
+
+```powershell
+.\.venv\Scripts\python.exe scripts/tonnetz_history.py --metadata data/raw/dcml-distant-listening/distant_listening_corpus.metadata.tsv --exclude "^mozart_piano_sonatas/K284-" --output outputs/tonnetz-moves/history.json
+```
+
+Tables the harmony reader rejects, and metadata rows without annotations, are
+listed in the output.
+
+### Errors on the dual Tonnetz
+
+The dual Tonnetz joins the 24 major and minor triads by P, R and L moves.
+`scripts/error_distances.py` reads saved `validation.json` predictions and
+classifies each wrong one: same triad with a different seventh, a number of
+PLR moves away, or involving a chord with no major or minor triad. It also
+reports how far wrong roots are on the circle of fifths. On macOS or Linux:
+
+```sh
+python scripts/error_distances.py --runs outputs/graphs-all-movements --output outputs/error-distances/graphs-all-movements.json
+```
+
+On Windows, using PowerShell:
+
+```powershell
+.\.venv\Scripts\python.exe scripts/error_distances.py --runs outputs/graphs-all-movements --output outputs/error-distances/graphs-all-movements.json
+```
+
 ## Explanations
 
 `scripts/explain.py` explains the validation predictions of every checkpoint
@@ -446,6 +513,116 @@ On Windows, using PowerShell:
 
 The script refuses to replace an existing figure; delete it first to redraw.
 
+### More explanation checks
+
+Each script reads trained runs and writes one JSON file:
+
+- `scripts/sanity_check.py` re-initialises the weights, all at once and one
+  layer at a time, and measures how much the explanations still agree with
+  those of the trained model.
+- `scripts/edge_ablation.py` evaluates trained equivariant Tonnetz models with
+  one edge type removed (fifths, major thirds or minor thirds).
+- `scripts/theory_check.py` takes correctly predicted dominant-seventh
+  resolutions (G7 to C) and measures the share of the dominant's attribution
+  on its leading tone and seventh.
+- `scripts/probe_key.py` trains a linear probe on hidden states to read the
+  annotated local key, against random weights and the last chord alone.
+- `scripts/compare_explainers.py` compares integrated gradients with gradient
+  times input and occlusion: agreement and fidelity.
+- `scripts/f_fidelity.py` fine-tunes a copy of each model on randomly silenced
+  inputs and measures fidelity again with it, a simplified F-Fidelity.
+
+For example, on macOS or Linux:
+
+```sh
+python scripts/theory_check.py --runs outputs/cross-validation-all-movements --models chord-transposed,tonnetz-gru,node-gru --output outputs/explainability/theory-mozart.json
+python scripts/probe_key.py --runs outputs/cross-validation-all-movements --models chord-transposed,tonnetz-gru,node-gru --output outputs/explainability/key-probe-mozart.json
+```
+
+On Windows, using PowerShell:
+
+```powershell
+.\.venv\Scripts\python.exe scripts/theory_check.py --runs outputs/cross-validation-all-movements --models chord-transposed,tonnetz-gru,node-gru --output outputs/explainability/theory-mozart.json
+.\.venv\Scripts\python.exe scripts/probe_key.py --runs outputs/cross-validation-all-movements --models chord-transposed,tonnetz-gru,node-gru --output outputs/explainability/key-probe-mozart.json
+```
+
+## Experiments from notes
+
+### Chord recognition
+
+`scripts/recognition.py` recognises each labelled chord from the notes that
+sound during it: the share of the chord's duration each pitch class sounds,
+and the lowest note. It compares a small network on that profile, the same on
+the six-value tonal centroid, and equivariant graph models. The script
+docstring records the hypotheses fixed before each run. `--directional` gives
+each graph step its own weights, `--graphs` compares the ten graphs with six
+neighbours, and `--layers` sets the number of graph layers. Every model is
+also scored with one chord tone removed, with one non-chord tone added, and on
+the Romantic corpus after training on Mozart. On macOS or Linux:
+
+```sh
+python scripts/recognition.py --output outputs/recognition
+python scripts/recognition.py --directional --output outputs/recognition-directional
+python scripts/recognition.py --directional --graphs configs/graphs.toml --output outputs/recognition-six-neighbours
+python scripts/recognition.py --directional --graphs configs/graphs.toml --layers 1 --output outputs/recognition-one-layer
+```
+
+On Windows, using PowerShell:
+
+```powershell
+.\.venv\Scripts\python.exe scripts/recognition.py --output outputs/recognition
+.\.venv\Scripts\python.exe scripts/recognition.py --directional --output outputs/recognition-directional
+.\.venv\Scripts\python.exe scripts/recognition.py --directional --graphs configs/graphs.toml --output outputs/recognition-six-neighbours
+.\.venv\Scripts\python.exe scripts/recognition.py --directional --graphs configs/graphs.toml --layers 1 --output outputs/recognition-one-layer
+```
+
+### Chord-change detection
+
+`scripts/harmonic_change.py` scores every point where the sounding notes
+change by how far the notes of the window before it are from those after it,
+as plain pitch-class profiles or as tonal centroids, and reports average
+precision against the annotated chord changes. It takes about 40 minutes. On
+macOS or Linux:
+
+```sh
+python scripts/harmonic_change.py --output outputs/harmonic-change/average-precision.json
+```
+
+On Windows, using PowerShell:
+
+```powershell
+.\.venv\Scripts\python.exe scripts/harmonic_change.py --output outputs/harmonic-change/average-precision.json
+```
+
+## Tonnetz explorer
+
+`explorer/` is a local web page that shows the pitch-class Tonnetz and its
+dual on a 3D torus. Clicking a note or triad plays it. A piece's chords can be
+stepped through with the three models' predictions and explanations, and a
+chord-transition model can be trained in the browser with an optional Tonnetz
+prior. Export the data, then serve the folder on this computer only. On macOS
+or Linux:
+
+```sh
+python scripts/export_explorer.py --runs outputs/cross-validation-all-movements --pieces K545-1,K331-3 --output explorer/data/explorer.json
+python -m http.server 8765 --bind 127.0.0.1 --directory explorer
+```
+
+On Windows, using PowerShell:
+
+```powershell
+.\.venv\Scripts\python.exe scripts/export_explorer.py --runs outputs/cross-validation-all-movements --pieces K545-1,K331-3 --output explorer/data/explorer.json
+.\.venv\Scripts\python.exe -m http.server 8765 --bind 127.0.0.1 --directory explorer
+```
+
+Then open http://127.0.0.1:8765. The page loads three.js from jsDelivr.
+`explorer/data/` is derived from the CC BY-NC-SA corpus and stays out of Git.
+The music logic has tests that run with Node:
+
+```sh
+node --test explorer/music.test.mjs
+```
+
 ## Tests
 
 From the project root, after installation, on macOS or Linux:
@@ -483,19 +660,32 @@ TonnetzGNN/
 │   ├── equivariant-none.toml
 │   ├── equivariant.toml
 │   ├── folds-all-movements.toml
+│   ├── folds-romantic.toml
 │   ├── folds.toml
+│   ├── graphs-romantic.toml
 │   ├── graphs.toml
 │   ├── node-gru.toml
 │   ├── pilot.toml
 │   └── tonnetz-gru.toml
 ├── scripts/
+│   ├── compare_explainers.py
 │   ├── compare_seeds.py
+│   ├── edge_ablation.py
+│   ├── error_distances.py
 │   ├── evaluate.py
 │   ├── explain.py
+│   ├── export_explorer.py
+│   ├── f_fidelity.py
+│   ├── harmonic_change.py
 │   ├── inspect_notes.py
 │   ├── plot_explanation.py
 │   ├── prepare_data.py
 │   ├── prepare_dataset.py
+│   ├── probe_key.py
+│   ├── recognition.py
+│   ├── sanity_check.py
+│   ├── theory_check.py
+│   ├── tonnetz_history.py
 │   ├── tonnetz_moves.py
 │   ├── train.py
 │   └── validate_config.py
@@ -512,8 +702,10 @@ TonnetzGNN/
 │       │   ├── __init__.py
 │       │   ├── alignment.py
 │       │   ├── harmonies.py
+│       │   ├── moves.py
 │       │   ├── notes.py
 │       │   ├── preparation.py
+│       │   ├── recognition.py
 │       │   ├── states.py
 │       │   ├── tables.py
 │       │   └── tonnetz.py
@@ -526,6 +718,7 @@ TonnetzGNN/
 │       │   ├── __init__.py
 │       │   ├── equivariant.py
 │       │   ├── gru.py
+│       │   ├── recognition.py
 │       │   └── tonnetz.py
 │       └── training/
 │           ├── __init__.py
@@ -542,6 +735,11 @@ TonnetzGNN/
 │   └── test_training.py
 ├── data/
 │   └── README.md
+├── explorer/
+│   ├── app.js
+│   ├── index.html
+│   ├── music.js
+│   └── music.test.mjs
 ├── outputs/
 └── report/
     ├── README.md

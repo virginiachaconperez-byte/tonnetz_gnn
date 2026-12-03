@@ -621,6 +621,184 @@ puntos con una sonata y 4{,}5 con ocho. El modelo equivariante, que
 tiene esa simetría por construcción, queda por debajo de la GRU con
 transposición en todos los tamaños.
 
+
+\section{Corpus romántico}
+
+El mismo diseño se ha aplicado al corpus romántico de piano del DCML. Sus
+261 piezas utilizables, de 214 obras, se repartieron de forma alterna en
+seis grupos tras ordenar los subcorpus y las obras por nombre; los grupos 1
+a 5 son la validación cruzada y el 6 queda apartado. Se añade el tipo
+\texttt{mM7}, de modo que hay 14. Para mantener un número de actualizaciones
+parecido al de Mozart, se entrena durante 20 épocas.
+
+\begin{table}[htbp]
+  \centering
+  \small
+  \begin{tabular}{lrrr}
+    \hline
+    Modelo & Acierto (\%) & Con cambio (\%) & Pérdida \\
+    \hline
+    GRU directa & 36{,}56 $\pm$ 1{,}74 & 33{,}67 & 2{,}550 \\
+    Tonnetz y GRU & 36{,}64 $\pm$ 1{,}60 & 33{,}78 & 2{,}556 \\
+    Nodos aislados y GRU & 36{,}46 $\pm$ 1{,}71 & 33{,}57 & 2{,}560 \\
+    \hline
+    Equivariante, solo quintas & 36{,}68 $\pm$ 1{,}16 & 33{,}25 & 2{,}584 \\
+    Equivariante, pasos 2, 4, 5 & 36{,}31 $\pm$ 1{,}40 & 32{,}25 & 2{,}636 \\
+    Equivariante, Tonnetz & 35{,}56 $\pm$ 1{,}43 & 31{,}77 & 2{,}693 \\
+    Equivariante, completo & 31{,}63 $\pm$ 1{,}01 & 27{,}47 & 2{,}857 \\
+    Equivariante, sin conexiones & 30{,}35 $\pm$ 0{,}74 & 26{,}41 & 2{,}915 \\
+    \hline
+  \end{tabular}
+  \caption{Corpus romántico: media y desviación entre los cinco grupos.}
+  \label{tab:romantic}
+\end{table}
+
+La armonía romántica es más difícil de predecir que la de Mozart. Los tres
+modelos originales vuelven a empatar; el modelo con Tonnetz supera a la
+variante sin comunicación por 0{,}18 puntos, en cuatro de los cinco grupos,
+una diferencia muy pequeña. En el modelo equivariante, el grafo de solo
+quintas vuelve a ser el mejor y el Tonnetz queda por debajo de él en los
+cinco grupos. Muchas ejecuciones alcanzan su mejor época en la 19 o la 20,
+así que estas cifras son un límite inferior.
+
+\section{El Tonnetz a lo largo de la historia}
+
+El análisis de los cambios de acorde se ha repetido para cada compositor
+del corpus de escucha distante del DCML, con 30 compositores de 1562 a
+1931. Para cada uno se calcula cuánto supera cada medida a su media con el
+orden barajado y se relaciona con el año mediano de composición. No hay
+tendencia histórica: las correlaciones de rangos entre año y exceso son
+$-$0{,}07, 0{,}10 y 0{,}05. Casi todos los compositores, de Corelli a
+Rachmaninov, usan menos movimientos PLR de lo esperado. Los cambios con dos
+notas comunes superan al azar solo en algunos, como Liszt ($+$8{,}4
+puntos), Debussy ($+$7{,}4), Grieg ($+$6{,}7) y Medtner ($+$3{,}2). La
+conducción de voces del Tonnetz es un rasgo de compositores concretos, no
+de una época.
+
+\section{Errores sobre el Tonnetz dual}
+
+En el Tonnetz dual, los nodos son las 24 tríadas mayores y menores, unidas
+por los movimientos P, R y L. Al reducir las séptimas a su tríada, cada
+error queda en una de tres clases: misma tríada con otra séptima, una
+tríada a cierta distancia en el dual, o un acorde sin tríada mayor ni
+menor. Entre los errores con otra tríada, en los tres modelos originales
+entre el 21{,}6 y el 23{,}3\,\% están a un solo movimiento, frente al
+13\,\% de una tríada equivocada al azar: los errores son armónicamente
+cercanos. En los modelos equivariantes la proporción va del 16{,}3 al
+21{,}7\,\%, con los valores más bajos sin conexiones o con el grafo
+completo. El modelo con Tonnetz no comete errores más próximos que los
+demás. En los modelos originales, alrededor del 17\,\% de los errores
+aciertan la tríada y fallan solo la séptima.
+
+\section{Comprobaciones adicionales de las explicaciones}
+
+Se han añadido cinco comprobaciones a las explicaciones de los modelos de
+Mozart. En la prueba de cordura, al reiniciar todos los pesos la
+concordancia de rangos con las explicaciones del modelo entrenado cae a
+entre $-$0{,}29 y 0{,}09: las explicaciones dependen de lo aprendido. Al
+reiniciar solo los pesos que reciben los mensajes del Tonnetz en el modelo
+con Tonnetz y GRU, la concordancia sigue en 0{,}97, y anular esos mensajes
+cuesta 2{,}2 puntos de acierto. La comunicación por el Tonnetz aporta poco y
+no cambia qué notas se señalan.
+
+\begin{table}[htbp]
+  \centering
+  \small
+  \begin{tabular}{lrr}
+    \hline
+    Modelo equivariante con Tonnetz & Acierto (\%) & Pérdida \\
+    \hline
+    Todas las aristas & 43{,}52 & 2{,}245 \\
+    Sin terceras menores & 31{,}89 & 2{,}855 \\
+    Sin terceras mayores & 26{,}50 & 3{,}267 \\
+    Sin quintas & 14{,}78 & 3{,}829 \\
+    Sin aristas & 16{,}01 & 4{,}018 \\
+    \hline
+  \end{tabular}
+  \caption{Aristas retiradas después del entrenamiento, en 25 modelos.}
+  \label{tab:edge_ablation}
+\end{table}
+
+La tabla~\ref{tab:edge_ablation} explica el grafo: los modelos dependen
+sobre todo de las quintas. Retirar aristas tras el entrenamiento crea
+entradas que el modelo no ha visto, así que la caída exagera algo su
+importancia.
+
+Para contrastar las explicaciones con la teoría musical se toman las
+resoluciones de séptima de dominante a la tónica, como sol séptima a do,
+que el modelo predice bien. En las tres GRU, la sensible y la séptima del
+acorde de dominante reciben entre el 66{,}5 y el 70{,}5\,\% de su
+atribución positiva, frente a un reparto equitativo del 50\,\%. En los
+modelos equivariantes con Tonnetz o con quintas reciben solo entre el
+27{,}8 y el 31{,}9\,\%: esos modelos se apoyan en la fundamental y la quinta.
+Una sonda lineal lee la tonalidad local en los estados de las GRU con un
+80\,\% de acierto, entre 8 y 11 puntos más que con pesos aleatorios; en
+los modelos equivariantes el entrenamiento no añade información de
+tonalidad.
+
+\begin{table}[htbp]
+  \centering
+  \footnotesize
+  \setlength{\tabcolsep}{4pt}
+  \begin{tabular}{lrrrr}
+    \hline
+    Modelo & GI & G$\times$E & Oclusión & Concord. \\
+    \hline
+    GRU directa & 0{,}418 / 0{,}075 & 0{,}418 / 0{,}209 & 0{,}427 / 0{,}135 & 0{,}44--0{,}71 \\
+    Tonnetz y GRU & 0{,}428 / 0{,}117 & 0{,}405 / 0{,}269 & 0{,}429 / 0{,}173 & 0{,}36--0{,}53 \\
+    Nodos aislados y GRU & 0{,}433 / 0{,}109 & 0{,}373 / 0{,}268 & 0{,}432 / 0{,}142 & 0{,}31--0{,}46 \\
+    \hline
+  \end{tabular}
+  \caption{Fidelidad positiva / negativa de tres métodos de explicación y
+  rango de su concordancia por pares. GI: gradientes integrados; G$\times$E:
+  gradiente por entrada.}
+  \label{tab:explainers}
+\end{table}
+
+Los tres métodos de explicación solo coinciden en parte
+(tabla~\ref{tab:explainers}), y los gradientes integrados son los más
+fieles: conservar solo sus notas señaladas pierde menos probabilidad. Por
+último, siguiendo la idea de F-Fidelity, una copia de cada modelo se ajusta
+con entradas en las que se silencian notas al azar y se mide la fidelidad
+con ella. Las explicaciones siguen perdiendo unas tres veces más
+probabilidad que una selección al azar, de modo que su fidelidad no se
+debe a las entradas inusuales.
+
+\section{Reconocimiento de acordes a partir de notas}
+
+Para estudiar el Tonnetz donde su estructura tiene una tarea, se reconoce
+cada acorde anotado a partir de las notas que suenan durante él. Solo en
+el 33\,\% de los acordes de los primeros movimientos esas notas coinciden
+exactamente con las del acorde: en el 31\,\% falta alguna y en el 51\,\%
+hay notas ajenas. Cada ejemplo describe cuánto suena cada clase de altura y
+cuál es la nota más grave. Las hipótesis se fijaron antes de cada
+ejecución.
+
+Con una capa que promedia a los vecinos, todos los grafos quedaron muy por
+debajo de una red sencilla, porque la media no distingue una tercera mayor
+de una menor; las tres hipótesis iniciales se rechazaron. Con capas que dan
+pesos propios a cada dirección, el Tonnetz con dos capas alcanza el
+79{,}3\,\%, igual que el grafo completo y que la red sencilla, con menos
+parámetros, y supera en 23 puntos al grafo de solo quintas, al que le faltan
+las terceras. Sin embargo, entre los diez grafos de seis vecinos, todos del
+mismo tamaño, los resultados quedan dentro de 0{,}4 puntos y el Tonnetz no
+destaca. Con una sola capa queda sexto de diez. Los tres mejores grafos
+incluyen el paso de dos semitonos, probablemente porque da acceso a la
+séptima menor, necesaria para reconocer el acorde de séptima de dominante;
+esta explicación es posterior al resultado. El centroide
+tonal tampoco mejora a la red sobre clases de altura.
+
+\section{Detección de cambios de acorde}
+
+Cada punto donde cambian las notas se puntúa por la distancia entre las
+notas de la ventana anterior y las de la posterior, como perfiles de
+clases de altura o como centroides tonales, a la manera de Harte, Sandler
+y Gasser. Con ventanas de una negra, la precisión media sube de 0{,}341 a
+0{,}396 en Mozart y de 0{,}347 a 0{,}392 en el corpus romántico al usar el
+centroide tonal; con ventanas de dos negras la ventaja se mantiene, algo
+menor. Es el resultado más claro a favor del Tonnetz: su geometría sirve
+para medir cuánto se mueve la armonía entre notas.
+
 \clearpage
 \section{Discusión y limitaciones}
 
@@ -704,6 +882,15 @@ Queda por comprobar si el resultado cambia en un repertorio que usa más
 esos pasos, como el de Grieg o Liszt. La comparación de grafos se ha
 hecho con una sola arquitectura y en las mismas validaciones que eligen
 la época.
+
+En conjunto, el Tonnetz no mejora la predicción del siguiente acorde a
+partir de etiquetas, ni en Mozart ni en el corpus romántico, y como
+conexión fija de una red neuronal es una estructura suficiente, pero no
+especial: otros grafos del mismo tamaño rinden igual o mejor. Donde sí
+ayuda es al medir la distancia armónica entre notas, como en la detección
+de cambios de acorde. Las comprobaciones de las explicaciones, incluida
+F-Fidelity, apoyan su fidelidad, aunque los métodos de explicación solo
+coinciden en parte entre sí.
 
 Las medidas de las explicaciones dependen de decisiones fijadas de
 antemano: la referencia sin notas, el 20\,\% de notas seleccionadas y el

@@ -27,15 +27,28 @@ git clone --depth 1 --recurse-submodules --shallow-submodules https://github.com
 git -C data/raw/dcml-romantic rev-parse HEAD
 ```
 
-The analysis used revision `824295f02bb8ffe25737bfba3cf5830d02152770`. Both
-corpora are licensed CC BY-NC-SA 4.0.
+The analysis used revision `824295f02bb8ffe25737bfba3cf5830d02152770`.
+
+The history analysis uses the DCML
+[Distant Listening Corpus](https://github.com/DCMLab/distant_listening_corpus),
+about 3.3 GB. Its submodules are listed with SSH addresses, so fetch them over
+HTTPS:
+
+```sh
+git clone --depth 1 https://github.com/DCMLab/distant_listening_corpus.git data/raw/dcml-distant-listening
+git -C data/raw/dcml-distant-listening -c url."https://github.com/".insteadOf="git@github.com:" submodule update --init --depth 1
+```
+
+The analysis used revision `12be0d3ff7c6e0ef67c7d4e8e44541e5f288f39d`. All
+three corpora are licensed CC BY-NC-SA 4.0.
 
 ## Files and storage
 
 | Location | Contents |
 |---|---|
 | `data/raw/dcml-mozart/` | Downloaded corpus, including its original documentation and licence. |
-| `data/raw/dcml-romantic/` | Romantic piano corpus, used only for the chord-move comparison. |
+| `data/raw/dcml-romantic/` | Romantic piano corpus. |
+| `data/raw/dcml-distant-listening/` | Distant Listening Corpus, used for the history analysis. |
 | `data/processed/` | Generated input representations. |
 
 Both locations are ignored by Git. The first piece uses these files inside
