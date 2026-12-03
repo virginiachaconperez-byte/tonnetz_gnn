@@ -18,11 +18,24 @@ git -C data/raw/dcml-mozart rev-parse HEAD
 The last command should print `5337257a5318711e6302cfe85c3f1a6ade3c6271`.
 If the source is already downloaded, skip the clone command.
 
+The chord-move comparison also uses the DCML
+[Romantic piano corpus](https://github.com/DCMLab/romantic_piano_corpus),
+whose subcorpora are Git submodules:
+
+```sh
+git clone --depth 1 --recurse-submodules --shallow-submodules https://github.com/DCMLab/romantic_piano_corpus.git data/raw/dcml-romantic
+git -C data/raw/dcml-romantic rev-parse HEAD
+```
+
+The analysis used revision `824295f02bb8ffe25737bfba3cf5830d02152770`. Both
+corpora are licensed CC BY-NC-SA 4.0.
+
 ## Files and storage
 
 | Location | Contents |
 |---|---|
 | `data/raw/dcml-mozart/` | Downloaded corpus, including its original documentation and licence. |
+| `data/raw/dcml-romantic/` | Romantic piano corpus, used only for the chord-move comparison. |
 | `data/processed/` | Generated input representations. |
 
 Both locations are ignored by Git. The first piece uses these files inside
@@ -84,10 +97,13 @@ A change of pitch content alone, such as a suspension resolving (`V(64)` to
 previous chord: 332 of the 4,648 validation targets (7.1%) across the 17
 first movements in `configs/folds.toml`.
 
-Note durations are read from the decimal `duration_qb` column. Values such as
-`0.3333333333333333` are kept exactly, so a triplet note can end slightly
-before the next onset and leave a silent state about 1e-17 quarter notes
-long. This affects note inputs only; chord inputs are unchanged.
+Chord durations come from the decimal `duration_qb` column, which stores
+values such as 2/3 as `0.6666666666666643`. The harmony reader rounds each one
+to the nearest fraction with a denominator of at most 10,000, so chords stay
+contiguous; exact decimals such as `0.5` are unchanged. Note durations are
+still read exactly, so a triplet note can end slightly before the next onset
+and leave a silent state about 1e-17 quarter notes long. This affects note
+inputs only.
 An initial chord at score position 0 has no preceding context and produces no
 example.
 

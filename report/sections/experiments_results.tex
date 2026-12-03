@@ -325,6 +325,53 @@ claridad la referencia de transiciones, cuyo acierto va del 27{,}4 al
 35{,}3\,\% según el grupo. En el grupo 5, varias ejecuciones alcanzan su
 mejor época cerca de la 60.
 
+\subsection*{Todos los movimientos}
+
+La misma partición en cinco grupos se ha ampliado a los tres movimientos
+de cada sonata, 51 en total; cada sonata sigue en un solo grupo y los
+tres movimientos de \texttt{K284} quedan apartados. Para que dos
+movimientos, \texttt{K279-2} y \texttt{K309-3}, cumplan la continuidad
+de los acordes, las duraciones se redondean a la fracción más cercana
+con denominador de hasta 10\,000: el corpus guarda 2/3 como
+0{,}6666666666666643. Los datos de los primeros movimientos no cambian.
+Hay ahora 12\,920 objetivos de validación y unos 10\,000 ejemplos de
+entrenamiento por grupo, antes de transportarlos.
+
+Cada evaluación da también el acierto sobre los objetivos cuya
+fundamental o cuyo tipo cambian respecto al acorde anterior, que son
+11\,899, el 92\,\%. En el resto basta con repetir el acorde anterior.
+
+\begin{table}[htbp]
+  \centering
+  \small
+  \setlength{\tabcolsep}{4pt}
+  \begin{tabular}{lrrrr}
+    \hline
+    Modelo & Acierto (\%) & Con cambio (\%) & Top-3 (\%) & Pérdida \\
+    \hline
+    GRU directa & 47{,}44 $\pm$ 1{,}58 & 47{,}57 $\pm$ 1{,}41 & 68{,}60 $\pm$ 2{,}06 & 2{,}025 $\pm$ 0{,}086 \\
+    Tonnetz y GRU & 47{,}47 $\pm$ 2{,}00 & 47{,}47 $\pm$ 1{,}69 & 68{,}38 $\pm$ 2{,}15 & 2{,}032 $\pm$ 0{,}091 \\
+    Nodos aislados y GRU & 47{,}24 $\pm$ 2{,}03 & 47{,}27 $\pm$ 1{,}63 & 68{,}16 $\pm$ 2{,}25 & 2{,}043 $\pm$ 0{,}098 \\
+    \hline
+  \end{tabular}
+  \caption{Validación cruzada con los 51 movimientos. Media y desviación
+  entre los cinco grupos; cada grupo promedia las semillas 1 a 5.
+  «Con cambio» cuenta solo los objetivos cuya fundamental o cuyo tipo
+  cambian.}
+  \label{tab:cross_validation_all}
+\end{table}
+
+Con más datos, los tres modelos mejoran: el acierto pasa del 46 al
+47{,}5\,\% y la pérdida logarítmica, de 2{,}12 a 2{,}03. Siguen empatados.
+Frente a la variante sin comunicación, el modelo con Tonnetz acierta
+0{,}24 puntos más de media, con una desviación de 0{,}95, y solo en dos
+de los cinco grupos. Su pérdida logarítmica es menor en tres grupos, por
+0{,}010 de media. La ventaja que aparecía en los cinco grupos con los
+primeros movimientos no se mantiene. El acierto sobre los cambios es
+casi igual al acierto total, así que los modelos no puntúan repitiendo
+el acorde anterior. Solo 7 de las 75 ejecuciones alcanzan su mejor época
+en la 58 o después.
+
 \section{Evaluación de las explicaciones}
 
 Las medidas se fijaron antes de calcularlas. Para la fidelidad se
@@ -409,6 +456,16 @@ modelos difieren en los acordes anteriores. El modelo con Tonnetz da
 peso negativo al sol y al si de \texttt{I6}; en los otros dos, ese sol
 favorece la predicción.
 
+Con los 51 movimientos, la fidelidad y la complejidad apenas cambian: al
+silenciar el 20\,\% de notas señaladas se pierden entre 0{,}42 y 0{,}43
+de probabilidad, frente a entre 0{,}14 y 0{,}16 con notas al azar, y
+unas doce notas reúnen el 80\,\% de la atribución. La estabilidad baja
+en los tres modelos: queda en 0{,}39 para la GRU directa, 0{,}29 para el
+modelo con Tonnetz y 0{,}32 para la variante sin comunicación. El modelo
+con Tonnetz es algo menos estable que esta última en cuatro de los cinco
+grupos, por 0{,}03 de media, y la diferencia en predicciones
+transportadas desaparece.
+
 \begin{figure}[htbp]
   \centering
   \resizebox{\textwidth}{!}{\input{figures/explanation-example.tex}}
@@ -421,6 +478,148 @@ favorece la predicción.
   absoluto.}
   \label{fig:explanation_example}
 \end{figure}
+
+
+\section{¿Siguen los cambios de acorde el Tonnetz?}
+
+Para saber si el Tonnetz describe la armonía que se quiere predecir, el
+script \texttt{scripts/tonnetz\_moves.py} cuenta los cambios de acorde
+que son un solo paso en el grafo. Entre tríadas mayores y menores, los
+movimientos P, R y L unen acordes que comparten dos notas: do mayor con
+do menor, con la menor y con mi menor. También se cuentan los cambios
+entre acordes cualesquiera que comparten al menos dos notas y los
+cambios de fundamental por tercera o quinta, que son aristas del
+Tonnetz de clases de altura. Como referencia, el orden de los acordes de
+cada pieza se baraja 200 veces; así se conservan los acordes y se
+rompe su sucesión. Además de los 51 movimientos de Mozart se ha usado
+el corpus romántico de piano del DCML, con 261 piezas de Beethoven,
+Chopin, Grieg, Liszt y otros cinco compositores; tres piezas con
+acordes de duración nula quedan fuera.
+
+\begin{table}[htbp]
+  \centering
+  \small
+  \setlength{\tabcolsep}{4pt}
+  \begin{tabular}{lrrr}
+    \hline
+    Corpus & PLR (\%) & Dos notas comunes (\%) & Fundamental por arista (\%) \\
+    \hline
+    Mozart & 10{,}5 (16{,}7) & 20{,}0 (31{,}7) & 67{,}4 (63{,}2) \\
+    Beethoven & 10{,}3 (15{,}6) & 26{,}2 (29{,}7) & 67{,}0 (61{,}7) \\
+    Chopin & 13{,}9 (16{,}7) & 34{,}0 (33{,}5) & 75{,}1 (62{,}0) \\
+    Grieg & 19{,}1 (18{,}8) & 47{,}4 (40{,}7) & 67{,}4 (60{,}4) \\
+    Liszt & 14{,}2 (12{,}3) & 39{,}5 (31{,}1) & 67{,}5 (58{,}9) \\
+    Corpus romántico & 13{,}0 (16{,}6) & 33{,}8 (33{,}8) & 68{,}1 (61{,}0) \\
+    \hline
+  \end{tabular}
+  \caption{Proporción de cambios de acorde que siguen el Tonnetz y, entre
+  paréntesis, la media con el orden barajado. PLR se calcula sobre los
+  cambios entre tríadas mayores y menores.}
+  \label{tab:tonnetz_moves}
+\end{table}
+
+En Mozart, los cambios evitan los pasos del Tonnetz entre tríadas:
+los movimientos PLR son menos frecuentes que con el orden barajado, y
+también los acordes con dos notas comunes. La fundamental se mueve sobre
+todo por quintas: el 36\,\% de los cambios sube una cuarta y el 16\,\%
+una quinta, mientras que las terceras suman un 9\,\%. Las quintas son
+aristas del Tonnetz, por eso esa columna supera ligeramente al azar,
+pero cuatro de las seis aristas de cada nota son terceras, que Mozart
+usa menos de lo esperado. Beethoven se comporta igual. En Grieg y Liszt,
+en cambio, los acordes con dos notas comunes superan al azar, y en
+Liszt también los movimientos PLR, aunque dentro del margen de los
+barajados. La conducción de voces por notas comunes, que el Tonnetz
+representa, pesa más en esa música que en la de Mozart.
+
+\section{Comparación de grafos}
+
+Con el modelo equivariante se han comparado 13 grafos, fijados antes de
+la primera ejecución: los diez que unen cada clase de altura con seis
+vecinas mediante tres de los pasos de 1 a 5 semitonos, entre ellos el
+Tonnetz; uno solo con quintas; uno sin conexiones y uno completo. Se
+usan los 51 movimientos, los mismos cinco grupos, las semillas 1 a 5 y
+60 épocas. Las mejores épocas van de la 19 a la 47.
+
+\begin{table}[htbp]
+  \centering
+  \small
+  \begin{tabular}{lrrr}
+    \hline
+    Grafo (pasos) & Acierto (\%) & Con cambio (\%) & Pérdida \\
+    \hline
+    2, 4, 5 & 44{,}82 $\pm$ 1{,}33 & 44{,}80 & 2{,}178 \\
+    Quintas (5) & 44{,}56 $\pm$ 2{,}02 & 45{,}00 & 2{,}169 \\
+    1, 2, 3 & 44{,}35 $\pm$ 1{,}45 & 44{,}33 & 2{,}215 \\
+    1, 2, 4 & 44{,}33 $\pm$ 1{,}76 & 44{,}06 & 2{,}218 \\
+    1, 4, 5 & 44{,}32 $\pm$ 1{,}59 & 44{,}61 & 2{,}209 \\
+    1, 2, 5 & 44{,}27 $\pm$ 1{,}56 & 44{,}60 & 2{,}223 \\
+    2, 3, 5 & 44{,}13 $\pm$ 1{,}46 & 44{,}05 & 2{,}182 \\
+    2, 3, 4 & 43{,}87 $\pm$ 1{,}58 & 44{,}66 & 2{,}249 \\
+    Tonnetz (3, 4, 5) & 43{,}52 $\pm$ 1{,}33 & 43{,}90 & 2{,}245 \\
+    1, 3, 4 & 43{,}10 $\pm$ 1{,}84 & 43{,}83 & 2{,}215 \\
+    1, 3, 5 & 42{,}80 $\pm$ 1{,}45 & 42{,}65 & 2{,}315 \\
+    Completo & 38{,}11 $\pm$ 1{,}33 & 38{,}75 & 2{,}502 \\
+    Sin conexiones & 37{,}41 $\pm$ 1{,}64 & 38{,}35 & 2{,}529 \\
+    \hline
+  \end{tabular}
+  \caption{Modelo equivariante con cada grafo, en los 51 movimientos.
+  Media y desviación entre los cinco grupos.}
+  \label{tab:graph_comparison}
+\end{table}
+
+Conectar las clases de altura ayuda mucho: cualquier grafo con seis
+vecinas o solo con quintas supera en cinco o siete puntos a no tener
+conexiones y al grafo completo. Pero el Tonnetz no destaca. Queda noveno
+de los diez grafos con seis vecinas, y el mejor de ellos y el de solo
+quintas lo superan en los cinco grupos. Encaja con la
+tabla~\ref{tab:tonnetz_moves}: Mozart mueve la fundamental por quintas y
+casi nunca por terceras, y cuatro de las seis aristas del Tonnetz son
+terceras. Ningún grafo alcanza a la GRU directa con transposición, que
+acierta el 47{,}44\,\%.
+
+\section{Menos datos de entrenamiento}
+
+La estructura fija suele ayudar sobre todo cuando hay pocos datos. Para
+comprobarlo, cada grupo se ha entrenado con todos los movimientos de
+las primeras 1, 2, 4 u 8 sonatas de entrenamiento, por orden de
+catálogo, y se ha validado con el grupo completo. Se comparan el modelo
+equivariante con el Tonnetz y sin conexiones, la GRU directa con
+transposición y sin ella, y los dos modelos de nodos anteriores con
+transposición.
+
+\begin{table}[htbp]
+  \centering
+  \footnotesize
+  \setlength{\tabcolsep}{4pt}
+  \begin{tabular}{rrrrrrr}
+    \hline
+    & \multicolumn{2}{c}{Equivariante} & \multicolumn{2}{c}{GRU directa} & & \\
+    Sonatas & Tonnetz & Sin conexiones & Transp. & Sin transp. & Tonnetz y GRU & Nodos aislados \\
+    \hline
+    1 & 29{,}5 & 28{,}4 & 37{,}7 & 25{,}7 & 38{,}1 & 38{,}7 \\
+    2 & 32{,}7 & 29{,}9 & 41{,}9 & 30{,}1 & 42{,}2 & 41{,}9 \\
+    4 & 35{,}7 & 31{,}6 & 43{,}4 & 35{,}4 & 43{,}7 & 43{,}6 \\
+    8 & 40{,}3 & 35{,}7 & 45{,}8 & 41{,}3 & 45{,}7 & 46{,}0 \\
+    Todas & 43{,}5 & 37{,}4 & 47{,}4 & --- & 47{,}5 & 47{,}2 \\
+    \hline
+  \end{tabular}
+  \caption{Acierto (\%) según el número de sonatas de entrenamiento.
+  Media de los cinco grupos y de las semillas 1 a 5. «Todas» son las 13 o
+  14 sonatas de cada grupo.}
+  \label{tab:low_data}
+\end{table}
+
+Con pocos datos, el Tonnetz tampoco aporta en los modelos de nodos
+anteriores: las diferencias con la variante sin comunicación van de
+$-$0{,}61 a $+$0{,}30 puntos. Dentro del modelo equivariante, el Tonnetz
+supera a no tener conexiones en los cinco grupos con cualquier tamaño,
+pero la ventaja crece con los datos, de 1{,}1 puntos con una sonata a 6{,}1
+con todas; es la ventaja de conectar, no del Tonnetz en particular,
+como muestra la tabla~\ref{tab:graph_comparison}. Lo que más ayuda con
+pocos datos es la transposición: sin ella, la GRU directa pierde 12
+puntos con una sonata y 4{,}5 con ocho. El modelo equivariante, que
+tiene esa simetría por construcción, queda por debajo de la GRU con
+transposición en todos los tamaños.
 
 \clearpage
 \section{Discusión y limitaciones}
@@ -492,6 +691,19 @@ acorde anterior, y basta con repetirlo para acertar. Ocurre en 332 de
 los 4648 objetivos de validación (7{,}1\,\%) de la validación cruzada.
 Son los mismos objetivos para los tres modelos y para la referencia de
 transiciones, pero pueden elevar el acierto absoluto de todos ellos.
+
+La comparación de grafos responde mejor a la pregunta inicial que la de
+los modelos de nodos. Cuando las clases de altura solo pueden combinarse
+a través del grafo, las conexiones importan mucho, pero el Tonnetz no es
+la mejor elección para Mozart: ocho de los otros nueve grafos con seis
+vecinas y el de solo quintas lo superan, y ninguno alcanza a la GRU
+directa con transposición. El
+análisis de los cambios de acorde apunta a una razón musical, porque esta
+música avanza por quintas y evita los pasos del Tonnetz entre tríadas.
+Queda por comprobar si el resultado cambia en un repertorio que usa más
+esos pasos, como el de Grieg o Liszt. La comparación de grafos se ha
+hecho con una sola arquitectura y en las mismas validaciones que eligen
+la época.
 
 Las medidas de las explicaciones dependen de decisiones fijadas de
 antemano: la referencia sin notas, el 20\,\% de notas seleccionadas y el

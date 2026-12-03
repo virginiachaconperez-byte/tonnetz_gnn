@@ -121,6 +121,28 @@ al cargar el modelo. Las pruebas verifican la comunicación entre
 nodos, la conservación de las posiciones de las notas al transponer,
 la exclusión del relleno temporal y la repetición del entrenamiento.
 
+\section{Modelo equivariante}
+
+En los modelos anteriores, la capa sobre el Tonnetz es lineal antes de
+la activación, y la GRU recibe los doce nodos aplanados en orden de do a
+si. Una GRU sin grafo puede aprender esas mismas sumas de vecinos, así
+que el grafo apenas restringe lo que el modelo calcula. El modelo
+\texttt{equivariant} está construido para que el grafo sí importe. Cada
+clase de altura codifica su actividad y su marca de fundamental, la
+media de las de sus vecinas y el tipo y la duración del acorde. Una
+misma GRU sigue la historia de cada clase de altura por separado, los
+estados finales se mezclan una vez más a lo largo del grafo y cada clase
+puntúa ser la fundamental de cada tipo de acorde. Todos los pesos se
+comparten entre las doce clases de altura, de modo que transportar la
+entrada desplaza la predicción en la misma cantidad; una prueba lo
+comprueba. Por eso no necesita copias transportadas: se entrena con
+lotes de 32 ejemplos, que dan las mismas actualizaciones que los lotes
+de 384 con transposición. Las clases de altura solo intercambian
+información por el grafo, que se define con los pasos en semitonos que
+unen cada nota con sus vecinas: el Tonnetz es \texttt{[3, 4, 5]}, porque
+subir cinco semitonos equivale a bajar una quinta. El modelo tiene
+6693 parámetros con 13 tipos de acorde.
+
 \section{Obtención de las explicaciones}
 
 Las explicaciones se calculan con gradientes integrados

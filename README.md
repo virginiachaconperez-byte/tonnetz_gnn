@@ -293,6 +293,97 @@ The top-level `summary.json` averages the seeds within each fold, then
 reports means and standard deviations across the five folds. Checkpoints are
 still selected on the held-out fold, so its scores may be slightly optimistic.
 
+`configs/folds-all-movements.toml` keeps the same five groups of sonatas but
+includes all three movements of each, 51 movements in total. All three K284
+movements are kept out as the test split. On macOS or Linux:
+
+```sh
+python scripts/compare_seeds.py --folds configs/folds-all-movements.toml --output outputs/cross-validation-all-movements --epochs 60
+```
+
+On Windows, using PowerShell:
+
+```powershell
+.\.venv\Scripts\python.exe scripts/compare_seeds.py --folds configs/folds-all-movements.toml --output outputs/cross-validation-all-movements --epochs 60
+```
+
+A change of pitch content alone, such as a suspension resolving, can keep the
+previous chord's root and type, so copying the previous chord already scores.
+Each chord-input evaluation therefore also reports `label_changes`: metrics on
+only the targets whose root or type differs from the previous chord. The seed
+summaries include its accuracy as `change_accuracy`.
+
+`--jobs N` trains N folds in parallel processes. Every run seeds itself and
+uses one thread, so the results match a sequential run exactly.
+
+### Equivariant model and graph comparison
+
+`configs/equivariant.toml` uses a model that is equivariant to
+transposition: shifting the input shifts the predicted roots by the same
+amount, so it trains without transposed copies. Every pitch class runs the
+same encoder and the same GRU, the pitch classes exchange information only
+along a graph, and each one scores itself as the root of every chord type.
+`graph_intervals` lists the semitone steps that join pitch classes; `[3, 4,
+5]` is the Tonnetz, because five semitones up is also a fifth down.
+
+`configs/graphs.toml` lists 13 graphs, fixed before the first run: the ten
+graphs that join each pitch class to six others by three of the steps 1 to
+5, fifths only, no connections and full connections. `--graphs` trains the
+equivariant model once per graph. On macOS or Linux:
+
+```sh
+python scripts/compare_seeds.py --folds configs/folds-all-movements.toml --graphs configs/graphs.toml --output outputs/graphs-all-movements --epochs 60 --jobs 5
+```
+
+On Windows, using PowerShell:
+
+```powershell
+.\.venv\Scripts\python.exe scripts/compare_seeds.py --folds configs/folds-all-movements.toml --graphs configs/graphs.toml --output outputs/graphs-all-movements --epochs 60 --jobs 5
+```
+
+### Less training data
+
+`--train-sonatas N` trains each fold on all movements of only the first N
+other sonatas in catalogue order; validation keeps the whole held-out fold.
+`--models` names the configs to compare and pairs the first two. The
+low-data runs use 1, 2, 4 and 8 sonatas. On macOS or Linux:
+
+```sh
+for count in 1 2 4 8; do
+    python scripts/compare_seeds.py --folds configs/folds-all-movements.toml --models equivariant,equivariant-none,chord-transposed,chord-baseline,tonnetz-gru,node-gru --train-sonatas $count --output outputs/low-data/sonatas-$count --epochs 60 --jobs 5
+done
+```
+
+On Windows, using PowerShell:
+
+```powershell
+foreach ($count in 1, 2, 4, 8) {
+    .\.venv\Scripts\python.exe scripts/compare_seeds.py --folds configs/folds-all-movements.toml --models equivariant,equivariant-none,chord-transposed,chord-baseline,tonnetz-gru,node-gru --train-sonatas $count --output "outputs/low-data/sonatas-$count" --epochs 60 --jobs 5
+}
+```
+
+### Chord changes on the Tonnetz
+
+`scripts/tonnetz_moves.py` counts how often chord changes are single
+Tonnetz steps: PLR moves between major and minor triads, changes between
+chords with two common tones, and root steps by a third or a fifth. It
+compares these shares with 200 shuffles of each piece's chord order, which
+keep the chords and break their sequence. On macOS or Linux:
+
+```sh
+python scripts/tonnetz_moves.py --corpus data/raw/dcml-mozart/harmonies --exclude "^K284-" --output outputs/tonnetz-moves/mozart.json
+python scripts/tonnetz_moves.py --corpus data/raw/dcml-romantic --output outputs/tonnetz-moves/romantic.json
+```
+
+On Windows, using PowerShell:
+
+```powershell
+.\.venv\Scripts\python.exe scripts/tonnetz_moves.py --corpus data/raw/dcml-mozart/harmonies --exclude "^K284-" --output outputs/tonnetz-moves/mozart.json
+.\.venv\Scripts\python.exe scripts/tonnetz_moves.py --corpus data/raw/dcml-romantic --output outputs/tonnetz-moves/romantic.json
+```
+
+Pieces that the harmony reader rejects are listed in the output.
+
 ## Explanations
 
 `scripts/explain.py` explains the validation predictions of every checkpoint
@@ -389,7 +480,11 @@ TonnetzGNN/
 │   ├── baseline.toml
 │   ├── chord-baseline.toml
 │   ├── chord-transposed.toml
+│   ├── equivariant-none.toml
+│   ├── equivariant.toml
+│   ├── folds-all-movements.toml
 │   ├── folds.toml
+│   ├── graphs.toml
 │   ├── node-gru.toml
 │   ├── pilot.toml
 │   └── tonnetz-gru.toml
@@ -401,6 +496,7 @@ TonnetzGNN/
 │   ├── plot_explanation.py
 │   ├── prepare_data.py
 │   ├── prepare_dataset.py
+│   ├── tonnetz_moves.py
 │   ├── train.py
 │   └── validate_config.py
 ├── docs/
@@ -428,6 +524,7 @@ TonnetzGNN/
 │       │   └── metrics.py
 │       ├── models/
 │       │   ├── __init__.py
+│       │   ├── equivariant.py
 │       │   ├── gru.py
 │       │   └── tonnetz.py
 │       └── training/
