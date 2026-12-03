@@ -20,7 +20,9 @@ thirds and the fifth among them, the intervals of a major or minor triad.
 H1''' with one layer the Tonnetz has the highest mean accuracy on real scores
 among the ten graphs and beats each of the other nine in at least 4 of 5 folds.
 Each fold of configs/folds-all-movements.toml is held out once; seeds 1-5;
-60 epochs; the epoch with the lowest validation log loss is kept. Profile
+60 epochs; the epoch with the lowest validation log loss is kept.
+--checkpoints saves every trained network for later explanation, and --seeds
+trains only the listed seeds; neither changes how a network is trained. Profile
 models train on twelve transpositions with batches of 384, graph models on the
 original keys with batches of 32, so both make the same number of updates.
 """
@@ -212,6 +214,8 @@ def _run_fold(
     directional: bool,
     models: dict,
     layers: int,
+    seeds: tuple[int, ...],
+    checkpoints: Path | None,
 ) -> dict:
     torch.set_num_threads(1)
     inputs = {
@@ -226,10 +230,15 @@ def _run_fold(
     results = {}
     for model, intervals in models.items():
         results[model] = {}
-        for seed in SEEDS:
+        for seed in seeds:
             network = _fit(
                 model, intervals, seed, train, validation, type_count, epochs, directional, layers
             )
+            if checkpoints is not None:
+                path = checkpoints / f"fold-{fold_seed}" / model / f"seed-{seed}.pt"
+                path.parent.mkdir(parents=True, exist_ok=True)
+                with path.open("xb") as destination:
+                    torch.save(network.state_dict(), destination)
             with torch.no_grad():
                 results[model][str(seed)] = {
                     condition: prediction_metrics(
@@ -303,6 +312,12 @@ def main() -> None:
         "--graphs", type=Path, help="Graph plan; compare only its graphs with six neighbours."
     )
     parser.add_argument("--layers", type=int, default=2, help="Directional graph layers.")
+    parser.add_argument(
+        "--seeds", default=",".join(map(str, SEEDS)), help="Comma-separated training seeds."
+    )
+    parser.add_argument(
+        "--checkpoints", action="store_true", help="Save each network under the output folder."
+    )
     args = parser.parse_args()
     try:
         args.output.mkdir(parents=True, exist_ok=False)
@@ -337,6 +352,8 @@ def main() -> None:
             directional=args.directional,
             models=models,
             layers=args.layers,
+            seeds=tuple(int(seed) for seed in args.seeds.split(",")),
+            checkpoints=args.output if args.checkpoints else None,
         )
         with ProcessPoolExecutor(max_workers=args.jobs) as pool:
             results = list(pool.map(run_fold, trains, folds, range(1, len(folds) + 1)))
@@ -344,6 +361,7 @@ def main() -> None:
             "hypotheses": __doc__.split("Hypotheses:")[1].split("Each fold")[0].strip(),
             "directional": args.directional,
             "layers": args.layers,
+            "seeds": args.seeds,
             "examples": {
                 "folds": [len(fold["targets"]) for fold in folds],
                 "romantic": len(romantic["targets"]),
