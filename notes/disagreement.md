@@ -44,6 +44,81 @@ not pre-registered, and the recogniser learned from DCML labels of other
 Mozart movements, so part of its lead may come from learning where DCML's own
 labelling is unsure.
 
+## Follow-up: replication and a post-hoc check
+
+The hypothesis for this step (H4b) was written into the script docstring
+after H4 failed and before the new pairs were run. Two more groups take their
+notes from scores read with music21 instead of DCML tables:
+
+- TAVERN: Mozart and Beethoven variation sets, each analysed by two TAVERN
+  encoders (A and B), so the two analyses are independent by design.
+- Bach chorales: the When in Rome analysis (Tymoczko for 79 of the 100,
+  other analysts for the rest) against the Bach Chorales Melody-Harmony
+  corpus (BCMH).
+
+The first follow-up run had a flaw that code review found: for scores, the
+alignment check compared chord onsets with note onsets, and notes start on
+almost every beat, so it also passed scores whose bars were shifted. A direct
+test showed that in 10 of 26 TAVERN sets the first analysis fitted the notes
+no better at the true timing than one or two beats off (the share of sounding
+activity on its chord tones was about 0.45-0.5 either way; DCML pairs give
+about 0.9 against 0.45). The likely cause is bar numbering that differs
+between the analysis and the score. The fixed rule, now in the docstring,
+keeps a score pair only if that share is at least 0.1 higher with the true
+bars than with bars moved by one or two quarter notes. It excludes 10 TAVERN
+sets (K455, K501, Op. 34, WoO 66, 68, 70, 72, 73, 75, 77) and 12 chorales.
+The first run's numbers stay in `outputs/disagreement-followup` and should not
+be cited.
+
+With the fit check (`outputs/disagreement-followup-fit`), H4b is rejected in
+both groups:
+
+| Group | Pairs | Positions | Root differs | Tonnetz | Template | Entropy | Tonnetz minus template |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| TAVERN | 14 | 6,136 | 6.0% | 0.620 | 0.631 | 0.685 | −0.012 [−0.044, 0.007] |
+| Bach chorales | 88 | 4,830 | 3.1% | 0.553 | 0.564 | 0.614 | −0.011 [−0.030, 0.005] |
+
+The first run gave the same verdict (−0.013 [−0.031, 0.003] and −0.014
+[−0.032, 0.002]). In every group of the study the Tonnetz score's AUC for a
+different root is at or below the template score's.
+
+Post-hoc check, labelled as such in the docstring: two plain scores, the
+number of sounding pitch classes and the position's length. Both come out
+below 0.5, meaning short positions with few notes are the ones analysts
+disagree on:
+
+| Group | Pitch classes | Length | Entropy |
+|---|---:|---:|---:|
+| main | 0.402 | 0.359 | 0.707 |
+| TAVERN | 0.375 | 0.225 | 0.685 |
+| Bach chorales | 0.479 | 0.391 | 0.614 |
+
+Read the other way, length predicts root disagreement with an AUC of 0.64
+(main), 0.78 (TAVERN) and 0.61 (chorales), as well as or better than either
+margin score. Part of this is built into the method: a position is cut
+wherever either analyst starts a chord, so where one analyst hears an extra
+change the position is short and the roots differ. Length therefore measures
+disagreement about where the harmony changes, more than ambiguity. Entropy
+beats length in the main group (0.707 against 0.641) but not in TAVERN (0.685
+against 0.775). Part of what the margin scores pick up may also be short
+positions with few notes; a check within positions of similar length would
+settle that and has not been run.
+
+Run (same script):
+
+```sh
+PYTHONPATH=src .venv/bin/python scripts/disagreement.py --output outputs/disagreement-followup-fit
+```
+
+The first five pairs give the same numbers as in `outputs/disagreement`. The
+script now also needs `data/raw/tavern/` (score files from TAVERN's GitHub
+repository, fetched through the links in When in Rome's `remote.json`;
+CC BY-SA 4.0). Sixteen Beethoven links named `.krn` serve MusicXML in UTF-16
+and were saved as `.xml`; WoO 76's link returns 404. Further exclusions:
+WoO 76 (no score), K353 (music21 cannot read the kern file) and WoO 64 (fewer
+than 90% of analysis A's chord changes fall on a note onset). The chorale
+scores come from the music21 corpus. BCMH states no licence.
+
 ## Method
 
 `scripts/disagreement.py` (hypotheses and every setting in its docstring,
@@ -153,6 +228,8 @@ Scholar, ISMIR 2024-2026 proceedings.
 - Positions within a movement are not independent; the bootstrap resamples
   whole movements for that reason.
 - Only major and minor triads are used as candidates in both margin scores.
+- Position length is confounded with disagreement (see the follow-up), and
+  the margin scores were not checked within positions of equal length.
 
 ## Proposed README text
 
@@ -167,8 +244,11 @@ sounding notes on the Tonnetz) predicts where the analyses give different
 roots better than pitch-class template matching does. It does not: the AUCs
 are 0.636 and 0.644 (difference −0.008, 95% interval [−0.018, 0.001]) over
 22,784 positions in 67 movements. The chord recogniser's entropy reaches 0.707
-(exploratory). It needs music21 and the When in Rome clone in
-`data/raw/when-in-rome`.
+(exploratory). The same holds for the TAVERN variations (two independent
+encoders) and the Bach chorales (When in Rome against BCMH). A post-hoc check
+shows short positions are the strongest sign of disagreement: analysts often
+differ on where a chord changes. It needs music21, the When in Rome clone in
+`data/raw/when-in-rome` and the TAVERN scores in `data/raw/tavern`.
 
 ## Proposed report text (Spanish)
 
@@ -202,6 +282,25 @@ La entropía del modelo de reconocimiento de acordes alcanza un AUC de
 0{,}707. Esta comparación es exploratoria, y el modelo se entrenó con
 etiquetas de DCML, de modo que puede haber aprendido en parte dónde duda la
 propia anotación de DCML.
+
+Repetimos la prueba con otros dos grupos, con una hipótesis fijada de
+antemano: las variaciones de Mozart y Beethoven del corpus TAVERN, que dos
+anotadores analizaron por separado, y los corales de Bach, con el análisis de
+When in Rome frente al del corpus BCMH. El resultado es el mismo. La
+diferencia entre el Tonnetz y las plantillas es de $-0{,}012$
+($[-0{,}044;\ 0{,}007]$) en 14 colecciones de TAVERN y de $-0{,}011$
+($[-0{,}030;\ 0{,}005]$) en 88 corales. Solo se conservaron las obras en las
+que las notas encajan claramente mejor con el análisis en su sitio que
+desplazadas uno o dos tiempos.
+
+Una comprobación posterior, que no estaba prevista, apunta a otra causa. Las
+posiciones cortas son las que más desacuerdo concentran: su duración predice
+que las fundamentales difieren con un AUC de 0{,}64 en el grupo principal y de
+0{,}78 en TAVERN, tanto o más que cualquiera de las dos medidas de
+ambigüedad. Cada posición empieza donde cualquiera de los dos analistas cambia
+de acorde, así que cuando uno oye un cambio que el otro no oye, la posición
+resultante es breve y las fundamentales no coinciden. Buena parte del
+desacuerdo está en dónde cambia la armonía, más que en qué acorde suena.
 ```
 
 Bibliography entry to add (checked in Crossref): `gotham2023` = Gotham, M.,

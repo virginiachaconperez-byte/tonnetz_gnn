@@ -40,6 +40,27 @@ are resampled together.
 Hypothesis: H4 in the main group, the tonnetz score predicts primary
 disagreement better than the template score: its AUC minus the template AUC
 has a 95% interval above zero. Everything else is exploratory.
+
+Follow-up, fixed after H4 was rejected and before these pairs were run. Two
+more groups, whose notes come from scores read with music21: the TAVERN
+variation sets by Mozart and Beethoven (encoder A against encoder B, from
+data/raw/tavern, CC BY-SA 4.0) and the Bach chorales (the When in Rome
+analysis against the Bach Chorales Melody-Harmony corpus, scores from the
+music21 corpus). Bar starts come from the score's first part; the alignment
+check uses note onsets in place of DCML harmony onsets, with the same 90%
+threshold. H4b: in each of the two groups, the tonnetz score's AUC for a
+different root minus the template AUC has a 95% interval above zero.
+Post hoc, added after seeing that entropy beat both margins: two plain scores,
+the number of sounding pitch classes and the position's length in quarter
+notes, show whether entropy tracks something simpler. They are reported for
+every group and are not hypotheses.
+
+Fixed after the first follow-up run, when code review showed that note onsets
+fall on almost every beat, so the onset check also passes scores shifted by a
+beat: a score pair is now kept only if the share of sounding activity on the
+first analysis's chord tones is at least FIT_MARGIN higher with the true bar
+starts than with bar starts moved by one or two quarter notes. In the DCML
+pairs this share is about 0.9 against 0.45. Both follow-up runs are reported.
 """
 
 import argparse
@@ -47,11 +68,12 @@ from bisect import bisect_right
 from concurrent.futures import ProcessPoolExecutor
 from fractions import Fraction
 import importlib
+import json
 from pathlib import Path
 import re
 import sys
 
-from music21 import converter, roman
+from music21 import converter, corpus, roman, stream
 from music21.exceptions21 import Music21Exception
 import numpy
 import torch
@@ -60,7 +82,7 @@ from tonnetz_gnn.artifacts import save_json
 from tonnetz_gnn.cli import error_message
 from tonnetz_gnn.config import load_fold_plan
 from tonnetz_gnn.data.harmonies import Harmony, load_harmonies
-from tonnetz_gnn.data.notes import load_notes
+from tonnetz_gnn.data.notes import Note, load_notes
 from tonnetz_gnn.data.preparation import table_path
 from tonnetz_gnn.data.recognition import chord_notes
 from tonnetz_gnn.data.tables import outside_timeline, read_rows
@@ -73,6 +95,8 @@ recognition = importlib.import_module("recognition")
 
 GRID = 48
 MIN_ALIGNED = 0.9
+FIT_MARGIN = 0.1
+FIT_SHIFTS = (1, 2)
 MAX_ROOT_DISAGREEMENT = 0.9
 RESAMPLES = 2000
 RECOGNISER_STEPS = [3, 4, 5]
@@ -83,8 +107,18 @@ CORPORA = {
     "Keyboard_Other/Chopin,_Frédéric": ("Chopin", "dcml-romantic", "chopin_mazurkas/"),
     "Chamber_Other/Corelli,_Arcangelo": ("Corelli", "dcml-distant-listening", "corelli/"),
 }
-MAIN = ("Mozart DCML~DT", "Beethoven DCML~DT", "Beethoven DCML~BPS")
-SCORES = ("tonnetz", "template", "entropy")
+# Follow-up pairs with notes from scores: folder -> pair name, second analysis.
+SCORE_CORPORA = {
+    "Variations_and_Grounds/Mozart,_Wolfgang_Amadeus": ("Mozart TAVERN A~B", "analysis_B.txt"),
+    "Variations_and_Grounds/Beethoven,_Ludwig_van": ("Beethoven TAVERN A~B", "analysis_B.txt"),
+    "Early_Choral/Bach,_Johann_Sebastian/Chorales": ("Bach chorales WiR~BCMH", "analysis_BCMH.txt"),
+}
+GROUPS = {
+    "main": ("Mozart DCML~DT", "Beethoven DCML~DT", "Beethoven DCML~BPS"),
+    "TAVERN": ("Mozart TAVERN A~B", "Beethoven TAVERN A~B"),
+    "Bach chorales": ("Bach chorales WiR~BCMH",),
+}
+SCORES = ("tonnetz", "template", "entropy", "notes", "duration")
 LABELS = ("root", "pitch set")
 TABLES = ("notes", "harmonies", "measures")
 
@@ -133,7 +167,7 @@ def _pairs(wir: Path, raw: Path, held_out: set[str]) -> tuple[list[dict], dict]:
                 "pair": f"{group} DCML~{source}",
                 "piece": piece,
                 "dataset": raw / dataset,
-                "dcml": dcml,
+                "first": dcml,
                 "other": other,
                 "movement": str(dcml.parent),
             }
@@ -144,6 +178,28 @@ def _pairs(wir: Path, raw: Path, held_out: set[str]) -> tuple[list[dict], dict]:
             continue
         for pair in found:
             _exclude(excluded, pair, reason)
+    return pairs, excluded
+
+
+def _score_pairs(wir: Path, raw: Path) -> tuple[list[dict], dict]:
+    """Two analyses of the same music whose notes come from a score."""
+    pairs, excluded = [], {}
+    for folder_name, (name, second) in SCORE_CORPORA.items():
+        for other in sorted((wir / "Corpus" / folder_name).rglob(second)):
+            folder = other.parent
+            if "Chorales" in folder_name:
+                remote = json.loads((folder / "remote.json").read_text(encoding="utf-8"))
+                score = "corpus:" + remote["remote_score_music21"]
+            else:
+                # Some When in Rome "krn" links serve MusicXML; it was saved as .xml.
+                found = [raw / "tavern" / f"{folder.name}{suffix}" for suffix in (".krn", ".xml")]
+                score = str(next((path for path in found if path.exists()), found[0]))
+            pair = {"pair": name, "piece": folder.name, "first": folder / "analysis.txt",
+                    "other": other, "score": score, "movement": str(folder)}
+            if score.startswith("corpus:") or Path(score).exists():
+                pairs.append(pair)
+            else:
+                _exclude(excluded, pair, "no local score")
     return pairs, excluded
 
 
@@ -158,6 +214,30 @@ def _bar_starts(dataset: Path, piece: str) -> dict[int, Fraction]:
         if not outside_timeline(row) and row["quarterbeats"].strip():
             starts.setdefault(int(row["mn"]), Fraction(row["quarterbeats"]))
     return starts
+
+
+def _score_timeline(score_name: str) -> tuple[dict, list[Note], set[Fraction]]:
+    """Bar starts, notes and note onsets of a score, in quarter notes."""
+    if score_name.startswith("corpus:"):
+        score = corpus.parse(score_name.removeprefix("corpus:"))
+    else:
+        score = converter.parse(score_name)
+    starts = {}
+    for measure in score.parts[0].getElementsByClass(stream.Measure):
+        starts.setdefault(measure.number, _quantise(measure.offset))
+    notes = [
+        Note(pitch.midi, _quantise(element.offset), _quantise(element.quarterLength), 1, 1, None, None)
+        for element in score.flatten().notes
+        for pitch in element.pitches
+    ]
+    return starts, notes, {note.onset for note in notes}
+
+
+def _dcml_timeline(dataset: Path, piece: str) -> tuple[dict, list[Note], set[Fraction]]:
+    """Bar starts, notes and harmony onsets from the DCML tables."""
+    harmonies = load_harmonies(table_path(dataset, "harmonies", piece))
+    notes = load_notes(table_path(dataset, "notes", piece))
+    return _bar_starts(dataset, piece), notes, {_quantise(harmony.onset) for harmony in harmonies}
 
 
 def _chords(path: Path, starts: dict[int, Fraction]) -> list[tuple]:
@@ -175,6 +255,26 @@ def _chords(path: Path, starts: dict[int, Fraction]) -> list[tuple]:
     return sorted(chords, key=lambda chord: chord[0])
 
 
+def _chord_tone_share(chords: list[tuple], notes: list[Note]) -> float:
+    """Mean share of each chord's sounding activity that falls on its chord tones."""
+    segments = [Harmony(chord[0], chord[1] - chord[0], 0, "", (), "") for chord in chords]
+    tones = {chord[0]: chord[3] for chord in chords}
+    shares = []
+    for sounding in chord_notes(notes, segments):
+        chord_tones = tones[sounding.harmony.onset]
+        on_tones = sum(share for pitch, share in enumerate(sounding.activity) if pitch in chord_tones)
+        shares.append(on_tones / sum(sounding.activity))
+    return sum(shares) / max(len(shares), 1)
+
+
+def _fits_score(path: Path, starts: dict, notes: list[Note]) -> bool:
+    """Whether the analysis fits the notes clearly better than with shifted bars."""
+    def share(shift: int) -> float:
+        return _chord_tone_share(_chords(path, {bar: t + shift for bar, t in starts.items()}), notes)
+
+    return share(0) >= max(share(shift) for shift in FIT_SHIFTS) + FIT_MARGIN
+
+
 def _active(chords: list[tuple], onsets: list[Fraction], time: Fraction) -> tuple | None:
     index = bisect_right(onsets, time) - 1
     if index >= 0 and chords[index][1] > time:
@@ -184,24 +284,29 @@ def _active(chords: list[tuple], onsets: list[Fraction], time: Fraction) -> tupl
 
 def _positions(pair: dict) -> dict:
     """Aligned positions with sounding notes, or the reason the pair is excluded."""
-    dataset, piece = pair["dataset"], pair["piece"]
-    starts = _bar_starts(dataset, piece)
     try:
-        first, second = _chords(pair["dcml"], starts), _chords(pair["other"], starts)
-    except Music21Exception:
-        return {"excluded": "music21 cannot read the analysis"}
+        if "score" in pair:
+            starts, notes, local = _score_timeline(pair["score"])
+    except (Music21Exception, IndexError, ValueError):
+        return {"excluded": "music21 cannot read the score"}
     try:
-        harmonies = load_harmonies(table_path(dataset, "harmonies", piece))
+        if "score" not in pair:
+            starts, notes, local = _dcml_timeline(pair["dataset"], pair["piece"])
     except ValueError:
         return {"excluded": "harmony reader rejects the DCML table"}
-    local = {_quantise(harmony.onset) for harmony in harmonies}
-    # The conversion restates a held chord in each bar; the DCML table does not.
+    try:
+        first, second = _chords(pair["first"], starts), _chords(pair["other"], starts)
+    except Music21Exception:
+        return {"excluded": "music21 cannot read the analysis"}
+    # The first analysis may restate a held chord in each bar; the reference does not.
     changes = [now for before, now in zip([None] + first, first) if before is None or before[2:] != now[2:]]
     if not changes:
         return {"excluded": "no chords in the bars of the note tables"}
     aligned = sum(chord[0] in local for chord in changes) / len(changes)
     if aligned < MIN_ALIGNED:
         return {"excluded": "bar and beat do not match"}
+    if "score" in pair and not _fits_score(pair["first"], starts, notes):
+        return {"excluded": "chord tones fit shifted bars as well"}
     first_onsets, second_onsets = [c[0] for c in first], [c[0] for c in second]
     grid = sorted(set(first_onsets) | set(second_onsets))
     segments, chords = [], {}
@@ -213,13 +318,14 @@ def _positions(pair: dict) -> dict:
         segments.append(Harmony(time, end - time, 0, "", (), ""))
         chords[time] = (one, two)
     rows = []
-    for sounding in chord_notes(load_notes(table_path(dataset, "notes", piece)), segments):
+    for sounding in chord_notes(notes, segments):
         one, two = chords[sounding.harmony.onset]
         rows.append({
             "activity": sounding.activity,
             "bass": sounding.bass,
             "root": one[2] != two[2],
             "pitch set": one[3] != two[3],
+            "duration": float(sounding.harmony.duration),
         })
     if not rows or sum(row["root"] for row in rows) / len(rows) > MAX_ROOT_DISAGREEMENT:
         return {"excluded": "not the same music"}
@@ -300,6 +406,8 @@ def main() -> None:
         args.output.mkdir(parents=True, exist_ok=False)
         held_out = set(load_fold_plan(args.romantic_folds).test_pieces)
         pairs, excluded = _pairs(args.wir, args.raw, held_out)
+        score_pairs, score_excluded = _score_pairs(args.wir, args.raw)
+        pairs, excluded = pairs + score_pairs, excluded | score_excluded
         with ProcessPoolExecutor(max_workers=args.jobs) as pool:
             found = list(pool.map(_positions, pairs))
         kept = []
@@ -318,7 +426,7 @@ def main() -> None:
                 [len(plan.chord_types)] * len(folds), [args.epochs] * len(folds),
             ))
         fold_of = {piece: index for index, fold in enumerate(plan.folds) for piece in fold}
-        unseen = [p["piece"] for p in kept if p["pair"].startswith("Mozart") and p["piece"] not in fold_of]
+        unseen = [p["piece"] for p in kept if p["pair"] == "Mozart DCML~DT" and p["piece"] not in fold_of]
         if unseen:
             raise ValueError(f"Mozart movements missing from {args.folds}: {unseen}")
         for pair in kept:
@@ -328,9 +436,10 @@ def main() -> None:
             else:
                 pair["entropy"] = numpy.mean([_entropy(network, nodes) for network in networks], axis=0)
 
-        groups = {"main": MAIN} | {name: (name,) for name in sorted({p["pair"] for p in kept})}
+        groups = GROUPS | {name: (name,) for name in sorted({p["pair"] for p in kept})}
         report = {
-            "hypothesis": __doc__.split("Hypothesis: ")[1].strip(),
+            "hypothesis": __doc__.split("Hypothesis: ")[1].split("\n\n")[0].strip(),
+            "follow_up": __doc__.split("Follow-up, ")[1].strip(),
             "excluded": excluded,
             "pairs": [
                 {key: pair[key] for key in ("pair", "piece", "aligned")}
@@ -341,11 +450,15 @@ def main() -> None:
         }
         for group, names in groups.items():
             members = [pair for pair in kept if pair["pair"] in names]
+            if not members and group != "main":
+                continue
             rows = [row for pair in members for row in pair["rows"]]
             table = {
                 "tonnetz": numpy.array([tonnetz_ambiguity(row["activity"]) for row in rows]),
                 "template": numpy.array([template_ambiguity(row["activity"]) for row in rows]),
                 "entropy": numpy.concatenate([pair["entropy"] for pair in members]),
+                "notes": numpy.array([sum(share > 0 for share in row["activity"]) for row in rows]),
+                "duration": numpy.array([row["duration"] for row in rows]),
             } | {label: numpy.array([row[label] for row in rows]) for label in LABELS}
             movements = sorted({pair["movement"] for pair in members})
             offsets = numpy.cumsum([0] + [len(pair["rows"]) for pair in members])
