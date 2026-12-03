@@ -7,13 +7,13 @@ import torch
 from tonnetz_gnn.config import BaselineConfig
 from tonnetz_gnn.evaluation.metrics import prediction_metrics
 from tonnetz_gnn.models import build_model
-from tonnetz_gnn.models.gru import GRUChordPredictor
+from tonnetz_gnn.models.gru import ChordPredictor
 from tonnetz_gnn.training.data import (
     TensorSplit, chord_classes, encode_split, input_size, load_dataset,
 )
 
 
-def restore_model(checkpoint: dict) -> tuple[GRUChordPredictor, BaselineConfig, list[dict]]:
+def restore_model(checkpoint: dict) -> tuple[ChordPredictor, BaselineConfig, list[dict]]:
     config = BaselineConfig.model_validate(checkpoint["config"])
     classes = chord_classes(config)
     if classes != checkpoint["classes"]:
@@ -29,7 +29,7 @@ def restore_model(checkpoint: dict) -> tuple[GRUChordPredictor, BaselineConfig, 
 
 def load_run(
     checkpoint_path: Path, dataset_path: Path, split_name: str,
-) -> tuple[dict, GRUChordPredictor, BaselineConfig, list[dict], str, TensorSplit]:
+) -> tuple[dict, ChordPredictor, BaselineConfig, list[dict], str, TensorSplit]:
     """Restore a checkpoint and encode one split of the dataset it was trained on."""
     checkpoint = torch.load(checkpoint_path, map_location="cpu", weights_only=True)
     model, config, classes = restore_model(checkpoint)
@@ -84,9 +84,18 @@ def evaluate_checkpoint(
         rows = transitions[evaluation.previous_chords]
         unseen = rows.sum(dim=1) == 0
         rows[unseen] = counts
-        report["chord_transition_baseline"] = prediction_metrics(
-            (rows + 1).log(), evaluation.targets,
-        )
+        transition_logits = (rows + 1).log()
+        report["chord_transition_baseline"] = prediction_metrics(transition_logits, evaluation.targets)
         report["transition_smoothing"] = 1
         report["unseen_previous_chords"] = unseen.sum().item()
+        # A pitch-content change can keep the root and type, so copying the
+        # previous chord already scores; these metrics leave such targets out.
+        changed = evaluation.targets != evaluation.previous_chords
+        report["label_changes"] = {
+            "examples": changed.sum().item(),
+            "gru": prediction_metrics(model_logits[changed], evaluation.targets[changed]),
+            "chord_transition_baseline": prediction_metrics(
+                transition_logits[changed], evaluation.targets[changed],
+            ),
+        }
     return report

@@ -151,6 +151,10 @@ class TrainingTests(unittest.TestCase):
             )
         if representation == "chords":
             self.assertEqual(metrics["chord_transition_baseline"]["accuracy"], 1)
+            # The fixture alternates two chords, so every target changes label.
+            changes = metrics["label_changes"]
+            changed_transitions = changes["chord_transition_baseline"]["accuracy"]
+            self.assertEqual((changes["examples"], changed_transitions), (metrics["test_examples"], 1))
             classes = checkpoint["classes"]
             major_index = classes.index({"root": 0, "chord_type": "M"})
             minor_index = classes.index({"root": 2, "chord_type": "m"})

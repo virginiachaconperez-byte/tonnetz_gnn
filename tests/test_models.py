@@ -1,11 +1,13 @@
-"""Node communication, pitch positions and padding in the graph predictor."""
+"""Node communication, pitch positions, padding and transposition in the graph predictors."""
 
 import unittest
 
 import torch
 
-from tonnetz_gnn.data.tonnetz import PITCH_CLASSES
+from tonnetz_gnn.data.tonnetz import PITCH_CLASSES, build_tonnetz
+from tonnetz_gnn.models.equivariant import EquivariantChordPredictor, circulant_mean
 from tonnetz_gnn.models.tonnetz import TonnetzChordPredictor
+from tonnetz_gnn.training.data import transpose_classes, transpose_inputs
 
 
 class GraphPredictorTests(unittest.TestCase):
@@ -68,3 +70,24 @@ class GraphPredictorTests(unittest.TestCase):
         changed_padding[short_sequence, padding_step:] = 100
         padded_logits = graph.predict_logits(changed_padding, lengths)
         torch.testing.assert_close(logits, padded_logits)
+
+    def test_equivariant_predictor(self):
+        tonnetz = circulant_mean([3, 4, 5])
+        for pitch, neighbours in build_tonnetz().items():
+            self.assertEqual(tonnetz[pitch].nonzero().flatten().tolist(), list(neighbours))
+        self.assertTrue(torch.all(circulant_mean([]) == 0))
+
+        type_count = 3
+        torch.manual_seed(11)
+        inputs = torch.rand(4, 5, 2 * PITCH_CLASSES + type_count + 1).round()
+        lengths = torch.tensor([5, 3, 1, 4])
+        classes = torch.arange(PITCH_CLASSES * type_count).expand(4, -1)
+        for intervals in ([3, 4, 5], [5], []):
+            model = EquivariantChordPredictor(8, type_count, 4, intervals).eval()
+            with torch.no_grad():
+                logits = model(inputs, lengths)
+                shifted = model(transpose_inputs(inputs, 5), lengths)
+            # Class c at the original key reappears as its transposed class.
+            moved = transpose_classes(classes, 5, type_count)
+            torch.testing.assert_close(shifted.gather(1, moved), logits)
+

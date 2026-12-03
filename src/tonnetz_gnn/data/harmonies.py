@@ -17,6 +17,9 @@ REQUIRED_COLUMNS = {
 }
 NOTE_FIFTHS = {"F": -1, "C": 0, "G": 1, "D": 2, "A": 3, "E": 4, "B": 5}
 MAJOR_FIFTHS = {"I": 0, "II": 2, "III": 4, "IV": -1, "V": 1, "VI": 3, "VII": 5}
+# duration_qb is a rounded decimal, e.g. 0.6666666666666643 for 2/3. Score
+# durations have small denominators, so the nearest such fraction is exact.
+MAX_DURATION_DENOMINATOR = 10_000
 MINOR_FIFTHS = {"I": 0, "II": 2, "III": -3, "IV": -1, "V": 1, "VI": -4, "VII": -2}
 
 
@@ -56,7 +59,7 @@ def _tonic_fifths(globalkey: str, localkey: str) -> int:
 
 def _parse_harmony(row: dict[str, str]) -> Harmony:
     onset = Fraction(row["quarterbeats"])
-    duration = Fraction(row["duration_qb"])
+    duration = Fraction(row["duration_qb"]).limit_denominator(MAX_DURATION_DENOMINATOR)
     if onset < 0 or duration <= 0:
         raise ValueError("Chord onset must be nonnegative and duration must be positive")
     if not row["chord_type"].strip() or not row["chord_tones"].strip():

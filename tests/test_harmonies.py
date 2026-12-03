@@ -1,7 +1,10 @@
 """Reference chord import across keys, modes, alterations and phrase markers."""
 
 from fractions import Fraction
+import json
 from pathlib import Path
+import subprocess
+import sys
 from tempfile import TemporaryDirectory
 import unittest
 
@@ -12,6 +15,15 @@ HEADER = (
     "\tchord_tones\tadded_tones\n"
 )
 TRIAD = "0\t1\tI\tI\tC\tI\t0\tM\t0, 4, 1\t\n"
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+# C, a, C, e, C, c in C major: relative, relative, leading-tone, leading-tone, parallel.
+PLR_SEQUENCE = "".join(
+    f"{onset}\t1\t{label}\t{label}\tC\tI\t{root}\t{kind}\t{tones}\t\n"
+    for onset, (label, root, kind, tones) in enumerate([
+        ("I", 0, "M", "0, 4, 1"), ("vi", 3, "m", "3, 0, 4"), ("I", 0, "M", "0, 4, 1"),
+        ("iii", 4, "m", "4, 1, 5"), ("I", 0, "M", "0, 4, 1"), ("i", 0, "m", "0, -3, 1"),
+    ])
+)
 
 
 class HarmonyTests(unittest.TestCase):
@@ -64,3 +76,23 @@ class HarmonyTests(unittest.TestCase):
         with self.assertRaises(ValueError) as caught:
             load_harmonies(self.source)
         self.assertIn(str(self.source), str(caught.exception))
+
+    def test_tonnetz_moves(self):
+        corpus = Path(self.directory.name) / "corpus"
+        corpus.mkdir()
+        output = Path(self.directory.name) / "moves.json"
+        command = [
+            sys.executable, str(PROJECT_ROOT / "scripts/tonnetz_moves.py"),
+            "--corpus", str(corpus), "--output", str(output),
+        ]
+        empty = subprocess.run(command, capture_output=True, text=True)
+        self.assertNotEqual(empty.returncode, 0)
+        self.assertNotIn("Traceback", empty.stderr)
+
+        (corpus / "X-1.harmonies.tsv").write_text(HEADER + PLR_SEQUENCE, encoding="utf-8")
+        result = subprocess.run(command, capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        report = json.loads(output.read_text(encoding="utf-8"))
+        self.assertEqual(report["plr_moves"], {"P": 1, "R": 2, "L": 2})
+        self.assertEqual(set(report["observed"].values()), {1.0})
+

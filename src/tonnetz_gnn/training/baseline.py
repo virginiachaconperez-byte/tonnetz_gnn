@@ -13,7 +13,7 @@ from tonnetz_gnn.artifacts import save_json
 from tonnetz_gnn.config import BaselineConfig
 from tonnetz_gnn.evaluation.metrics import prediction_metrics
 from tonnetz_gnn.models import build_model
-from tonnetz_gnn.models.gru import GRUChordPredictor
+from tonnetz_gnn.models.gru import ChordPredictor
 from tonnetz_gnn.training.data import (
     PITCH_CLASSES, augment_transpositions, chord_classes, encode_split, input_size,
     load_dataset, TensorSplit,
@@ -21,7 +21,7 @@ from tonnetz_gnn.training.data import (
 
 
 def _train_epoch(
-    model: GRUChordPredictor, split: TensorSplit,
+    model: ChordPredictor, split: TensorSplit,
     optimizer: torch.optim.Optimizer, batch_size: int,
 ) -> float:
     model.train()

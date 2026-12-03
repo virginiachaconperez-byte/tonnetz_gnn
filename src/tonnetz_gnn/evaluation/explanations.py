@@ -13,7 +13,7 @@ from pathlib import Path
 import torch
 
 from tonnetz_gnn.evaluation.baseline import load_run
-from tonnetz_gnn.models.gru import GRUChordPredictor
+from tonnetz_gnn.models.gru import ChordPredictor
 from tonnetz_gnn.training.data import ROOTS, TONES, transpose_classes, transpose_inputs
 
 INTEGRATION_STEPS = 256
@@ -29,7 +29,7 @@ def _class_log_probability(logits: torch.Tensor, classes: torch.Tensor) -> torch
 
 
 def _predict(
-    model: GRUChordPredictor, inputs: torch.Tensor, lengths: torch.Tensor,
+    model: ChordPredictor, inputs: torch.Tensor, lengths: torch.Tensor,
 ) -> tuple[torch.Tensor, torch.Tensor]:
     """Predicted classes and their probabilities."""
     logits = model.predict_logits(inputs, lengths)
@@ -38,7 +38,7 @@ def _predict(
 
 
 def _log_probability(
-    model: GRUChordPredictor, inputs: torch.Tensor, lengths: torch.Tensor, classes: torch.Tensor,
+    model: ChordPredictor, inputs: torch.Tensor, lengths: torch.Tensor, classes: torch.Tensor,
 ) -> torch.Tensor:
     return _class_log_probability(model(inputs, lengths), classes)
 
@@ -57,7 +57,7 @@ def keep_tones(inputs: torch.Tensor, keep: torch.Tensor) -> torch.Tensor:
 
 
 def integrated_gradients(
-    model: GRUChordPredictor, inputs: torch.Tensor, lengths: torch.Tensor, classes: torch.Tensor,
+    model: ChordPredictor, inputs: torch.Tensor, lengths: torch.Tensor, classes: torch.Tensor,
 ) -> tuple[torch.Tensor, torch.Tensor]:
     """Return tone attributions and the log-probability gap they should add up to.
 
@@ -88,7 +88,7 @@ def _top_elements(scores: torch.Tensor, active: torch.Tensor, counts: torch.Tens
 
 
 def _fidelity(
-    model: GRUChordPredictor, inputs: torch.Tensor, lengths: torch.Tensor,
+    model: ChordPredictor, inputs: torch.Tensor, lengths: torch.Tensor,
     classes: torch.Tensor, original: torch.Tensor, selected: torch.Tensor,
 ) -> tuple[torch.Tensor, torch.Tensor]:
     """Probability lost when removing the selected tones, and when keeping only them."""
@@ -116,7 +116,7 @@ def _rank_correlation(first: torch.Tensor, second: torch.Tensor) -> float:
 
 
 def _stability(
-    model: GRUChordPredictor, inputs: torch.Tensor, lengths: torch.Tensor,
+    model: ChordPredictor, inputs: torch.Tensor, lengths: torch.Tensor,
     predictions: torch.Tensor, attributions: torch.Tensor, type_count: int,
 ) -> tuple[list[float], int]:
     """Rank agreement after transposition, for predictions that transpose with the input."""

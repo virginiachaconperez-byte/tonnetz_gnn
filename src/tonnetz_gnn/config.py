@@ -22,6 +22,7 @@ class ExperimentConfig(BaseModel):
 
 MozartPiece = Annotated[str, Field(pattern=r"^K[0-9]+-[123]$")]
 ChordType = Annotated[str, Field(min_length=1, pattern=r"\S")]
+GraphIntervals = list[Annotated[int, Field(ge=1, le=6)]]
 
 
 def _sonata(piece: str) -> str:
@@ -45,8 +46,11 @@ class BaselineConfig(BaseModel):
     chord_types: list[ChordType] = Field(min_length=1)
     input_representation: Literal["notes", "chords"] = "notes"
     transpose_training: bool = False
-    architecture: Literal["gru", "tonnetz_gru", "node_gru"] = "gru"
+    architecture: Literal["gru", "tonnetz_gru", "node_gru", "equivariant"] = "gru"
     node_hidden_size: int = Field(default=4, gt=0)
+    # Semitone steps joining pitch classes in the equivariant model's graph;
+    # [3, 4, 5] is the Tonnetz (5 up is also 7 down, a fifth).
+    graph_intervals: GraphIntervals = [3, 4, 5]
     seed: int = Field(ge=0)
     context_length: int = Field(gt=0)
     hidden_size: int = Field(gt=0)
@@ -74,6 +78,8 @@ class BaselineConfig(BaseModel):
             raise ValueError("Keep all movements of one sonata in the same split")
 
         _require_unique_types(self.chord_types)
+        if len(self.graph_intervals) != len(set(self.graph_intervals)):
+            raise ValueError("Graph intervals must be unique")
 
         if self.transpose_training and self.input_representation != "chords":
             raise ValueError("Training transposition requires chord inputs")
@@ -102,6 +108,26 @@ class FoldPlan(BaseModel):
             raise ValueError("Each sonata must appear in exactly one fold or the test pieces")
         _require_unique_types(self.chord_types)
         return self
+
+
+class GraphPlan(BaseModel):
+    """Equivariant-model variants that differ only in their pitch-class graph."""
+
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+    base: str = Field(pattern=r"^[A-Za-z0-9_-]+$")
+    paired: list[str] = Field(min_length=2, max_length=2)
+    graphs: dict[str, GraphIntervals] = Field(min_length=2)
+
+    @model_validator(mode="after")
+    def validate_pair(self) -> Self:
+        if self.paired[0] == self.paired[1] or not set(self.paired) <= set(self.graphs):
+            raise ValueError("The paired comparison needs two different listed graphs")
+        return self
+
+
+def load_graph_plan(path: Path) -> GraphPlan:
+    return _load_toml(path, GraphPlan)
 
 
 def _load_toml[Settings: BaseModel](path: Path, model: type[Settings]) -> Settings:

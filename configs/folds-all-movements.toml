@@ -1,0 +1,18 @@
+# Fixed before the first run with all movements. Same five sonata groups as
+# configs/folds.toml, now with every movement of each sonata, so a sonata
+# stays in one fold. All three K284 movements are kept out as the test split
+# and are never evaluated by this comparison.
+test_pieces = ["K284-1", "K284-2", "K284-3"]
+chord_types = ["M", "m", "o", "Mm7", "mm7", "o7", "%7", "Ger", "MM7", "It", "+7", "+", "Fr"]
+folds = [
+    ["K279-1", "K279-2", "K279-3", "K309-1", "K309-2", "K309-3",
+     "K332-1", "K332-2", "K332-3", "K570-1", "K570-2", "K570-3"],
+    ["K280-1", "K280-2", "K280-3", "K310-1", "K310-2", "K310-3",
+     "K333-1", "K333-2", "K333-3", "K576-1", "K576-2", "K576-3"],
+    ["K281-1", "K281-2", "K281-3", "K311-1", "K311-2", "K311-3",
+     "K457-1", "K457-2", "K457-3"],
+    ["K282-1", "K282-2", "K282-3", "K330-1", "K330-2", "K330-3",
+     "K533-1", "K533-2", "K533-3"],
+    ["K283-1", "K283-2", "K283-3", "K331-1", "K331-2", "K331-3",
+     "K545-1", "K545-2", "K545-3"],
+]

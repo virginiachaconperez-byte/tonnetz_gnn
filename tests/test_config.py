@@ -10,7 +10,7 @@ import unittest
 
 from pydantic import ValidationError
 
-from tonnetz_gnn.config import FoldPlan
+from tonnetz_gnn.config import FoldPlan, load_baseline_config
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 VALID_TOML = (
@@ -56,6 +56,15 @@ class ConfigTests(unittest.TestCase):
         }.items():
             with self.subTest(case=name), self.assertRaises(ValidationError):
                 FoldPlan.model_validate({**plan, "folds": folds})
+
+    def test_equivariant_pair(self):
+        tonnetz, unconnected = (
+            load_baseline_config(PROJECT_ROOT / f"configs/{name}.toml").model_dump()
+            for name in ("equivariant", "equivariant-none")
+        )
+        self.assertEqual(tonnetz.pop("graph_intervals"), [3, 4, 5])
+        self.assertEqual(unconnected.pop("graph_intervals"), [])
+        self.assertEqual(tonnetz, unconnected)
 
     def test_invalid_configs(self):
         cases = {

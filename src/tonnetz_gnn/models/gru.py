@@ -5,7 +5,16 @@ from torch import nn
 from torch.nn.utils.rnn import pack_padded_sequence
 
 
-class GRUChordPredictor(nn.Module):
+class ChordPredictor(nn.Module):
+    """Any model mapping padded chord sequences and their lengths to class logits."""
+
+    @torch.no_grad()
+    def predict_logits(self, inputs: torch.Tensor, lengths: torch.Tensor) -> torch.Tensor:
+        self.eval()
+        return self(inputs, lengths)
+
+
+class GRUChordPredictor(ChordPredictor):
     def __init__(self, hidden_size: int, num_classes: int, input_size: int):
         super().__init__()
         self.gru = nn.GRU(input_size, hidden_size, batch_first=True)
@@ -15,8 +24,3 @@ class GRUChordPredictor(nn.Module):
         packed = pack_padded_sequence(inputs, lengths, batch_first=True, enforce_sorted=False)
         _, hidden = self.gru(packed)
         return self.output(hidden.squeeze(0))
-
-    @torch.no_grad()
-    def predict_logits(self, inputs: torch.Tensor, lengths: torch.Tensor) -> torch.Tensor:
-        self.eval()
-        return self(inputs, lengths)

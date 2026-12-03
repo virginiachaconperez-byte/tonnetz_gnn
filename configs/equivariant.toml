@@ -1,0 +1,18 @@
+# Transposition-equivariant model: no training transposition is needed, and
+# batches of 32 keep the update count of the transposed batch-384 runs.
+dataset_path = "data/raw/dcml-mozart"
+train_pieces = ["K279-1", "K280-1", "K281-1"]
+validation_pieces = ["K283-1"]
+test_pieces = ["K284-1"]
+chord_types = ["M", "m", "o", "Mm7", "mm7", "o7", "%7", "Ger"]
+input_representation = "chords"
+transpose_training = false
+architecture = "equivariant"
+graph_intervals = [3, 4, 5]
+node_hidden_size = 8
+seed = 42
+context_length = 8
+hidden_size = 32
+batch_size = 32
+learning_rate = 0.001
+epochs = 20
