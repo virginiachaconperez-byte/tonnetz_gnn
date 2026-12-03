@@ -4,7 +4,7 @@ Pitch features use fifths relative to the local tonic, as documented by ms3:
 https://ms3.readthedocs.io/en/latest/manual/index.html
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from fractions import Fraction
 from pathlib import Path
 import re
@@ -33,9 +33,13 @@ class Harmony:
     chord_type: str
     pitch_classes: tuple[int, ...]
     source_label: str
+    # Local tonic pitch class and mode, as annotated; used to probe models, not
+    # stored in prepared datasets and not part of a chord's identity.
+    local_key: tuple[int, str] | None = field(default=None, compare=False)
 
 
-def _tonic_fifths(globalkey: str, localkey: str) -> int:
+def _local_key(globalkey: str, localkey: str) -> tuple[int, bool]:
+    """Local tonic in fifths from C, and whether that key is minor."""
     name = re.fullmatch(r"([A-Ga-g])(#*|b*)", globalkey)
     if name is None:
         raise ValueError(f"Invalid global key: {globalkey!r}")
@@ -54,7 +58,7 @@ def _tonic_fifths(globalkey: str, localkey: str) -> int:
         tonic += intervals[numeral.upper()]
         tonic += 7 * (accidentals.count("#") - accidentals.count("b"))
         minor = numeral.islower()
-    return tonic
+    return tonic, minor
 
 
 def _parse_harmony(row: dict[str, str]) -> Harmony:
@@ -64,7 +68,7 @@ def _parse_harmony(row: dict[str, str]) -> Harmony:
         raise ValueError("Chord onset must be nonnegative and duration must be positive")
     if not row["chord_type"].strip() or not row["chord_tones"].strip():
         raise ValueError("Chord type and chord tones are required")
-    tonic = _tonic_fifths(row["globalkey"], row["localkey"])
+    tonic, minor = _local_key(row["globalkey"], row["localkey"])
     chord_tones = [int(value) for value in row["chord_tones"].split(",")]
     added_tones = []
     if row["added_tones"].strip():
@@ -73,6 +77,7 @@ def _parse_harmony(row: dict[str, str]) -> Harmony:
     return Harmony(
         onset, duration, 7 * (tonic + int(row["root"])) % 12,
         row["chord_type"], pitches, row["label"],
+        local_key=(7 * tonic % 12, "minor" if minor else "major"),
     )
 
 

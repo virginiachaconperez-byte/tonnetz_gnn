@@ -10,72 +10,13 @@ thirds and fifths. Pieces that the strict harmony reader rejects are listed.
 
 import argparse
 from pathlib import Path
-import random
 import re
-import statistics
 
 from tonnetz_gnn.artifacts import save_json
 from tonnetz_gnn.cli import error_message
-from tonnetz_gnn.data.harmonies import load_harmonies
-from tonnetz_gnn.data.tonnetz import PITCH_CLASSES
+from tonnetz_gnn.data.moves import move_counts, move_rates, piece_chords, shuffled_rates
 
 SHUFFLES = 200
-# Minor-triad root minus major-triad root for each move.
-PLR_OFFSETS = {"P": 0, "R": 9, "L": 4}
-TRIADS = ("M", "m")
-# Root steps along a pitch-class Tonnetz edge: minor third, major third, fifth.
-TONNETZ_STEPS = {3, 4, 5, 7, 8, 9}
-
-
-def _chords(path: Path) -> list[tuple[int, str, frozenset]]:
-    """Chords in order, merging repeats that keep root, type and pitch content."""
-    chords = []
-    for harmony in load_harmonies(path):
-        chord = (harmony.root, harmony.chord_type, frozenset(harmony.pitch_classes))
-        if not chords or chords[-1] != chord:
-            chords.append(chord)
-    return chords
-
-
-def _plr_move(first: tuple, second: tuple) -> str | None:
-    if {first[1], second[1]} != set(TRIADS):
-        return None
-    major, minor = (first, second) if first[1] == "M" else (second, first)
-    offset = (minor[0] - major[0]) % PITCH_CLASSES
-    return next((move for move, value in PLR_OFFSETS.items() if value == offset), None)
-
-
-def _rates(pieces: list[list[tuple]]) -> dict[str, float]:
-    triad_changes = plr = shared_two = changes = root_changes = root_edges = 0
-    for chords in pieces:
-        for first, second in zip(chords, chords[1:]):
-            if first[:2] == second[:2]:
-                continue
-            changes += 1
-            shared_two += len(first[2] & second[2]) >= 2
-            step = (second[0] - first[0]) % PITCH_CLASSES
-            root_changes += step != 0
-            root_edges += step in TONNETZ_STEPS
-            if first[1] in TRIADS and second[1] in TRIADS:
-                triad_changes += 1
-                plr += _plr_move(first, second) is not None
-    if not triad_changes or not root_changes:
-        raise ValueError("The corpus needs changes between triads and between roots")
-    return {
-        "plr_among_triad_changes": plr / triad_changes,
-        "two_shared_tones": shared_two / changes,
-        "root_step_on_tonnetz_edge": root_edges / root_changes,
-    }
-
-
-def _move_counts(pieces: list[list[tuple]]) -> dict[str, int]:
-    counts = dict.fromkeys(PLR_OFFSETS, 0)
-    for chords in pieces:
-        for first, second in zip(chords, chords[1:]):
-            move = _plr_move(first, second)
-            if move is not None:
-                counts[move] += 1
-    return counts
 
 
 def main() -> None:
@@ -92,25 +33,22 @@ def main() -> None:
             if excluded.search(name):
                 continue
             try:
-                pieces.append(_chords(path))
+                pieces.append(piece_chords(path))
             except ValueError as error:
                 rejected[name] = str(error)
         if not pieces:
             raise ValueError(f"No usable harmony tables under {args.corpus}")
-        observed = _rates(pieces)
-        generator = random.Random(0)
-        shuffled = [
-            _rates([generator.sample(chords, len(chords)) for chords in pieces]) for _ in range(SHUFFLES)
-        ]
+        observed = move_rates(pieces)
+        shuffled = shuffled_rates(pieces, SHUFFLES)
         report = {
             "corpus": str(args.corpus),
             "pieces": len(pieces),
             "rejected_pieces": rejected,
             "shuffles": SHUFFLES,
             "observed": observed,
-            "shuffled_mean": {key: statistics.mean(rates[key] for rates in shuffled) for key in observed},
-            "shuffled_max": {key: max(rates[key] for rates in shuffled) for key in observed},
-            "plr_moves": _move_counts(pieces),
+            "shuffled_mean": shuffled["mean"],
+            "shuffled_max": shuffled["max"],
+            "plr_moves": move_counts(pieces),
         }
         save_json(report, args.output)
     except (OSError, ValueError, re.error) as error:

@@ -81,13 +81,39 @@ def integrated_gradients(
     return attributions[..., TONES] + attributions[..., ROOTS], gap
 
 
-def _top_elements(scores: torch.Tensor, active: torch.Tensor, counts: torch.Tensor) -> torch.Tensor:
+def gradient_times_input(
+    model: ChordPredictor, inputs: torch.Tensor, lengths: torch.Tensor, classes: torch.Tensor,
+) -> torch.Tensor:
+    """One gradient at the input times its distance from the silent baseline."""
+    point = inputs.clone().requires_grad_()
+    gradient = torch.autograd.grad(_log_probability(model, point, lengths, classes).sum(), point)[0]
+    attributions = inputs * gradient
+    return attributions[..., TONES] + attributions[..., ROOTS]
+
+
+def occlusion(
+    model: ChordPredictor, inputs: torch.Tensor, lengths: torch.Tensor, classes: torch.Tensor,
+) -> torch.Tensor:
+    """Log probability lost when each element alone is silenced, tone and root flag."""
+    elements = explained_elements(inputs)
+    scores = torch.zeros(elements.shape)
+    with torch.no_grad():
+        original = _log_probability(model, inputs, lengths, classes)
+        for step, pitch in elements.any(dim=0).nonzero().tolist():
+            keep = torch.ones_like(elements, dtype=inputs.dtype)
+            keep[:, step, pitch] = 0
+            silenced = _log_probability(model, keep_tones(inputs, keep), lengths, classes)
+            scores[:, step, pitch] = original - silenced
+    return scores * elements
+
+
+def top_elements(scores: torch.Tensor, active: torch.Tensor, counts: torch.Tensor) -> torch.Tensor:
     flat = scores.masked_fill(~active, -math.inf).flatten(start_dim=1)
     ranks = flat.argsort(dim=1, descending=True).argsort(dim=1)
     return (ranks < counts[:, None]).view_as(active) & active
 
 
-def _fidelity(
+def fidelity(
     model: ChordPredictor, inputs: torch.Tensor, lengths: torch.Tensor,
     classes: torch.Tensor, original: torch.Tensor, selected: torch.Tensor,
 ) -> tuple[torch.Tensor, torch.Tensor]:
@@ -109,7 +135,7 @@ def _complexity(attributions: torch.Tensor, active: torch.Tensor) -> torch.Tenso
     return torch.where(total.squeeze(1) > 0, counts, active_counts)
 
 
-def _rank_correlation(first: torch.Tensor, second: torch.Tensor) -> float:
+def rank_correlation(first: torch.Tensor, second: torch.Tensor) -> float:
     first_ranks = first.argsort().argsort().float()
     second_ranks = second.argsort().argsort().float()
     return torch.corrcoef(torch.stack((first_ranks, second_ranks)))[0, 1].item()
@@ -128,7 +154,7 @@ def _stability(
     expected = attributions.roll(TRANSPOSITION, dims=-1)
     active = explained_elements(shifted)
     correlations = [
-        _rank_correlation(expected[index][active[index]], shifted_attributions[index][active[index]])
+        rank_correlation(expected[index][active[index]], shifted_attributions[index][active[index]])
         for index in consistent.nonzero().flatten().tolist()
         if active[index].sum() >= MIN_RANKED_ELEMENTS
     ]
@@ -153,8 +179,8 @@ def explain_checkpoint(checkpoint_path: Path, dataset_path: Path) -> dict:
     selected_counts = (active_counts * SELECTED_FRACTION).ceil().long().clamp(min=1)
 
     def fidelity_of(scores: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
-        selected = _top_elements(scores, active, selected_counts)
-        return _fidelity(model, inputs, lengths, predictions, original, selected)
+        selected = top_elements(scores, active, selected_counts)
+        return fidelity(model, inputs, lengths, predictions, original, selected)
 
     necessity, sufficiency = fidelity_of(attributions)
     generator = torch.Generator().manual_seed(0)

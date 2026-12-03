@@ -1,0 +1,13 @@
+# Fixed before the first Romantic-corpus graph run: the Tonnetz, the best and
+# a simpler strong graph from the Mozart comparison (steps 2, 4, 5 and fifths
+# only), and the two extremes. The other graphs of configs/graphs.toml are
+# left out to keep the run to a few hours.
+base = "equivariant"
+paired = ["tonnetz", "none"]
+
+[graphs]
+tonnetz = [3, 4, 5]
+steps-2-4-5 = [2, 4, 5]
+fifths = [5]
+none = []
+complete = [1, 2, 3, 4, 5, 6]

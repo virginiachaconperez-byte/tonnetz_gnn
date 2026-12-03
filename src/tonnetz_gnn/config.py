@@ -20,7 +20,9 @@ class ExperimentConfig(BaseModel):
     context_length: int = Field(gt=0)
 
 
-MozartPiece = Annotated[str, Field(pattern=r"^K[0-9]+-[123]$")]
+# A score file name, optionally inside one subcorpus folder: K279-1 or
+# chopin_mazurkas/BI16-1. Names cannot start with a dot, so ".." is refused.
+Piece = Annotated[str, Field(pattern=r"^(?:[a-z0-9_]+/)?[A-Za-z0-9_][A-Za-z0-9_.()-]*$")]
 ChordType = Annotated[str, Field(min_length=1, pattern=r"\S")]
 GraphIntervals = list[Annotated[int, Field(ge=1, le=6)]]
 
@@ -40,9 +42,9 @@ class BaselineConfig(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
 
     dataset_path: str = Field(min_length=1, pattern=r"\S")
-    train_pieces: list[MozartPiece] = Field(min_length=1)
-    validation_pieces: list[MozartPiece] = Field(min_length=1)
-    test_pieces: list[MozartPiece] = Field(min_length=1)
+    train_pieces: list[Piece] = Field(min_length=1)
+    validation_pieces: list[Piece] = Field(min_length=1)
+    test_pieces: list[Piece] = Field(min_length=1)
     chord_types: list[ChordType] = Field(min_length=1)
     input_representation: Literal["notes", "chords"] = "notes"
     transpose_training: bool = False
@@ -93,9 +95,11 @@ class FoldPlan(BaseModel):
 
     model_config = ConfigDict(extra="forbid", strict=True)
 
-    test_pieces: list[MozartPiece] = Field(min_length=1)
+    test_pieces: list[Piece] = Field(min_length=1)
     chord_types: list[ChordType] = Field(min_length=1)
-    folds: list[Annotated[list[MozartPiece], Field(min_length=1)]] = Field(min_length=2)
+    # Corpus folder for every fold; otherwise each model config's own.
+    dataset_path: str | None = Field(default=None, min_length=1, pattern=r"\S")
+    folds: list[Annotated[list[Piece], Field(min_length=1)]] = Field(min_length=2)
 
     @model_validator(mode="after")
     def validate_folds(self) -> Self:

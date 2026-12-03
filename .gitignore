@@ -248,3 +248,6 @@ report/**/*.synctex.gz
 report/**/*.toc
 report/**/*.nav
 report/**/*.snm
+
+# Explorer data exported from the corpus (CC BY-NC-SA); stays local.
+explorer/data/

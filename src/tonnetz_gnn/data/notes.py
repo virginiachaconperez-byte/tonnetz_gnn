@@ -6,7 +6,8 @@ from pathlib import Path
 
 from tonnetz_gnn.data.tables import outside_timeline, read_rows
 
-REQUIRED_COLUMNS = {"midi", "quarterbeats", "duration_qb", "staff", "voice", "gracenote", "tied"}
+# Tables of pieces without grace notes leave out the gracenote column.
+REQUIRED_COLUMNS = {"midi", "quarterbeats", "duration_qb", "staff", "voice", "tied"}
 
 
 @dataclass(frozen=True)
@@ -39,7 +40,7 @@ def _parse_note(row: dict[str, str]) -> Note:
         duration=Fraction(row["duration_qb"]),
         staff=int(row["staff"]),
         voice=int(row["voice"]),
-        gracenote=row["gracenote"] or None,
+        gracenote=row.get("gracenote") or None,
         tied=int(row["tied"]) if row["tied"] else None,
     )
 

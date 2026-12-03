@@ -46,6 +46,15 @@ class EquivariantChordPredictor(ChordPredictor):
         self.readout = nn.Linear(hidden_size, chord_type_count)
 
     def forward(self, inputs: torch.Tensor, lengths: torch.Tensor) -> torch.Tensor:
+        # Root-major logits, matching chord_classes: index = root * types + type.
+        return self.readout(self._mixed_states(inputs, lengths)).flatten(start_dim=1)
+
+    @torch.no_grad()
+    def hidden_state(self, inputs: torch.Tensor, lengths: torch.Tensor) -> torch.Tensor:
+        """The twelve pitch-class states that the readout scores, side by side."""
+        return self._mixed_states(inputs, lengths).flatten(start_dim=1)
+
+    def _mixed_states(self, inputs: torch.Tensor, lengths: torch.Tensor) -> torch.Tensor:
         batch, steps, _ = inputs.shape
         nodes = torch.stack((inputs[..., TONES], inputs[..., ROOTS]), dim=-1)
         chord = self.encode_chord(inputs[..., CHORD_TYPE_AND_DURATION]).unsqueeze(-2)
@@ -62,6 +71,4 @@ class EquivariantChordPredictor(ChordPredictor):
         _, hidden = self.gru(packed)
         states = hidden.squeeze(0).reshape(batch, PITCH_CLASSES, -1)
 
-        mixed = (self.mix_self(states) + self.mix_neighbours(self.aggregation @ states)).relu()
-        # Root-major logits, matching chord_classes: index = root * types + type.
-        return self.readout(mixed).flatten(start_dim=1)
+        return (self.mix_self(states) + self.mix_neighbours(self.aggregation @ states)).relu()

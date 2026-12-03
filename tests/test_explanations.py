@@ -6,7 +6,7 @@ import torch
 
 from tonnetz_gnn.data.tonnetz import PITCH_CLASSES
 from tonnetz_gnn.evaluation.explanations import (
-    _complexity, _top_elements, explained_elements, integrated_gradients, keep_tones,
+    _complexity, top_elements, explained_elements, integrated_gradients, keep_tones,
 )
 from tonnetz_gnn.models.tonnetz import TonnetzChordPredictor
 from tonnetz_gnn.training.data import CHORD_TYPE_AND_DURATION, TONES
@@ -43,7 +43,7 @@ class ExplanationTests(unittest.TestCase):
         scores = torch.tensor([[[0.5, -0.3, 0.2, 0.0]], [[0.0, 0.0, 0.0, 0.0]]])
         sounding = torch.tensor([[[True, True, True, False]], [[True, True, False, False]]])
         self.assertEqual(_complexity(scores, sounding).tolist(), [2, 2])
-        top = _top_elements(scores, sounding, torch.tensor([1, 1]))
+        top = top_elements(scores, sounding, torch.tensor([1, 1]))
         self.assertEqual(top[0, 0].tolist(), [True, False, False, False])
 
         silenced = keep_tones(inputs, torch.zeros_like(inputs[..., TONES]))

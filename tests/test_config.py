@@ -11,6 +11,7 @@ import unittest
 from pydantic import ValidationError
 
 from tonnetz_gnn.config import FoldPlan, load_baseline_config
+from tonnetz_gnn.data.preparation import table_path
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 VALID_TOML = (
@@ -50,9 +51,16 @@ class ConfigTests(unittest.TestCase):
         plan = {"test_pieces": ["K284-1"], "chord_types": ["M"],
                 "folds": [["K279-1", "K279-2"], ["K280-1"]]}
         self.assertEqual(len(FoldPlan.model_validate(plan).folds), 2)
+        subcorpus_plan = {**plan, "folds": [["chopin_mazurkas/BI16-1"], ["K280-1"]]}
+        self.assertEqual(len(FoldPlan.model_validate(subcorpus_plan).folds), 2)
+        self.assertEqual(
+            table_path(Path("corpus"), "harmonies", "chopin_mazurkas/BI16-1"),
+            Path("corpus/chopin_mazurkas/harmonies/BI16-1.harmonies.tsv"),
+        )
         for name, folds in {
             "sonata in two folds": [["K279-1"], ["K279-2"]],
             "empty fold": [["K279-1"], []],
+            "path outside the corpus": [["../K279-1"], ["K280-1"]],
         }.items():
             with self.subTest(case=name), self.assertRaises(ValidationError):
                 FoldPlan.model_validate({**plan, "folds": folds})

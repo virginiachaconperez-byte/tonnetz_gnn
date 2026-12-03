@@ -44,3 +44,7 @@ class TonnetzChordPredictor(GRUChordPredictor):
 
     def forward(self, inputs: torch.Tensor, lengths: torch.Tensor) -> torch.Tensor:
         return super().forward(self.encode_chords(inputs), lengths)
+
+    @torch.no_grad()
+    def hidden_state(self, inputs: torch.Tensor, lengths: torch.Tensor) -> torch.Tensor:
+        return self._final_state(self.encode_chords(inputs), lengths)

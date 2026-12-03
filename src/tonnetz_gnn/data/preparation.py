@@ -28,11 +28,17 @@ def harmony_record(harmony: Harmony) -> dict[str, object]:
     }
 
 
+def table_path(dataset_path: Path, kind: str, piece: str) -> Path:
+    """Path of a DCML table; "subcorpus/name" pieces live in that subcorpus's folder."""
+    folder, _, name = piece.rpartition("/")
+    return dataset_path / folder / kind / f"{name}.{kind}.tsv"
+
+
 def prepare_piece(
     dataset_path: Path, piece: str, context_length: int,
     input_representation: str = "notes",
 ) -> dict:
-    harmonies_file = dataset_path / "harmonies" / f"{piece}.harmonies.tsv"
+    harmonies_file = table_path(dataset_path, "harmonies", piece)
     harmonies = load_harmonies(harmonies_file)
     prepared = {
         "piece": piece,
@@ -43,7 +49,7 @@ def prepare_piece(
         examples = build_chord_examples(harmonies, context_length)
         context_record = harmony_record
     elif input_representation == "notes":
-        notes_file = dataset_path / "notes" / f"{piece}.notes.tsv"
+        notes_file = table_path(dataset_path, "notes", piece)
         notes = load_notes(notes_file)
         states = build_states(notes)
         examples = build_examples(states, harmonies, context_length)

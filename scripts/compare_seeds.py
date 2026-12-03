@@ -118,9 +118,15 @@ def _run_fold(
 
 
 def _first_sonatas(pieces: list[str], count: int | None) -> list[str]:
-    """All movements of the first sonatas in catalogue order, or every piece."""
+    """All movements of the first sonatas in catalogue order, or every piece.
+
+    shortcut: the order reads Mozart catalogue numbers (K279), so N only works
+    with Mozart folds; give other corpora an explicit order before using it.
+    """
+    if count is None:
+        return pieces
     sonatas = sorted({piece.rsplit("-", 1)[0] for piece in pieces}, key=lambda name: int(name[1:]))
-    kept = set(sonatas if count is None else sonatas[:count])
+    kept = set(sonatas[:count])
     return [piece for piece in pieces if piece.rsplit("-", 1)[0] in kept]
 
 
@@ -139,6 +145,8 @@ def _cross_validate(
             "test_pieces": plan.test_pieces,
             "chord_types": plan.chord_types,
         }
+        if plan.dataset_path is not None:
+            split_overrides["dataset_path"] = plan.dataset_path
         fold_jobs.append((configs, overrides, split_overrides, output / f"fold-{number}", pair))
     with ProcessPoolExecutor(max_workers=jobs) as pool:
         fold_summaries = list(pool.map(_run_fold, *zip(*fold_jobs)))
