@@ -165,6 +165,7 @@ To add to `report/references.bib` if the text below is used: `harte2006`, `raffe
 ```sh
 PYTHONPATH=src .venv/bin/python scripts/harmonic_change.py --output outputs/harmonic-change/average-precision.json
 PYTHONPATH=src .venv/bin/python scripts/pipeline.py --output outputs/pipeline
+PYTHONPATH=src .venv/bin/python scripts/pipeline_accuracy_tuning.py --output outputs/pipeline-accuracy-tuning
 PYTHONPATH=src .venv/bin/python -m unittest tests.test_pipeline
 ```
 
@@ -251,4 +252,70 @@ La ventana de una negra se tomó del experimento anterior, que usaba
 todos los grupos de Mozart, incluidos los que aquí se evalúan. Los
 reconocedores se entrenan con los acordes anotados y no con segmentos
 detectados. Con cinco grupos solo hay cinco diferencias por comparación.
+```
+
+## 9. Follow-up: tuning peak picking for accuracy
+
+Script: `scripts/pipeline_accuracy_tuning.py`. The hypotheses were fixed in its docstring
+after the main run and before this one. A 1-epoch smoke test went first
+(`outputs/pipeline-accuracy-tuning-smoke/`). Results: `outputs/pipeline-accuracy-tuning/`.
+
+Only the choice of grid point changes. Each recogniser and change score picks the
+threshold and minimum distance with the best seed-mean accuracy on the epoch-selection
+fold, scored with that fold's models; no model trains on that fold. Everything else is as
+in the main run. The beat accuracies are identical to the main run's, which confirms that
+the trained models are the same.
+
+- H3c: with accuracy tuning, tonal centroid beats pitch class on Mozart.
+- H3d: with accuracy tuning, tonal centroid beats one segment per beat on Mozart.
+
+Accuracy in %, fold means (main-run values with segmentation tuning in brackets):
+
+| Segmentation | Mozart, Tonnetz | Mozart, MLP | Romantic, Tonnetz | Romantic, MLP |
+|---|---|---|---|---|
+| Tonal centroid | 59.2 (56.5) | 58.9 (56.4) | 56.0 (51.5) | 56.4 (51.8) |
+| Pitch class | 59.7 (56.2) | 59.6 (56.0) | 56.0 (50.2) | 56.5 (50.6) |
+| Beat | 63.2 | 62.8 | 56.9 | 57.3 |
+
+Both hypotheses are rejected, in both corpora.
+
+- H3c: on Mozart, tonal centroid minus pitch class is −0.48 points with the Tonnetz and
+  −0.64 with the MLP (positive in 3 and 2 of 5 folds). On the Romantic test it is −0.06
+  and −0.11.
+- H3d: on Mozart, tonal centroid is 4.0 and 3.8 points below one segment per beat, in all
+  five folds. On the Romantic test the gap is 0.9 points, also in every fold.
+
+Accuracy tuning picks much lower thresholds (the 0th to 50th percentile, against the 65th
+to 70th before) and keeps the ½-quarter-note distance every time. The segmenters now cut
+more often than the reference changes (1.13 to 1.29 segments per reference segment), and
+accuracy rises by 2.5 to 5.9 points. Even so, it stays below the beat grid.
+
+Once both change scores are tuned for accuracy, the tonal centroid's lead from the main
+run disappears. That lead, and the Romantic support for H3a, therefore came with a
+threshold that was too high. A balanced segmentation score rewarded the centroid, but the
+pipeline's accuracy does not. The likely reason, which is post hoc: a recogniser that reads
+the notes of each piece of a chord cares more about not merging two chords than about
+where exactly the cuts fall, and a regular beat grid rarely merges two chords
+(under-segmentation 0.94 in Mozart).
+
+The tuning fold also chose the epochs, so the inner accuracies are a little optimistic.
+This is the same for both change scores. Five folds give five paired differences.
+
+Proposed Spanish paragraph, to follow the section in part 8:
+
+```latex
+En un experimento posterior, con hipótesis fijadas antes de ejecutarlo, el
+umbral y la distancia mínima se eligieron por el acierto en el grupo que
+selecciona la época, en lugar de por el equilibrio de la segmentación. Los
+umbrales elegidos fueron mucho más bajos, los detectores pasaron a cortar
+más que los cambios anotados y el acierto subió entre 2{,}5 y 5{,}9 puntos: en
+Mozart, al 59{,}2\,\% con el centroide tonal y al 59{,}7\,\% con las
+clases de altura. Con este ajuste desaparece la ventaja del centroide
+tonal, que queda 0{,}5 y 0{,}6 puntos por debajo en Mozart y empata en el
+corpus romántico. Ninguno de los dos detectores alcanza a la segmentación
+por pulsos, que sigue por delante en todos los grupos, por unos 4 puntos
+de media en Mozart y casi 1 en el corpus romántico.
+Para esta cadena de análisis importa más no juntar dos acordes en un
+segmento que acertar con el lugar exacto del cambio, y la rejilla de pulsos
+casi nunca los junta.
 ```
