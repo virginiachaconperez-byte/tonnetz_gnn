@@ -596,8 +596,8 @@ On Windows, using PowerShell:
 
 ## Tonnetz explorer
 
-`explorer/` is a local web page that shows the pitch-class Tonnetz and its
-dual on a 3D torus. Clicking a note or triad plays it. A piece's chords can be
+`explorer/` is a local web page that shows the pitch-class Tonnetz flat,
+folding into a torus, on the torus and as its dual. Clicking a note or triad plays it. A piece's chords can be
 stepped through with the three models' predictions and explanations, and a
 chord-transition model can be trained in the browser with an optional Tonnetz
 prior. Export the data, then serve the folder on this computer only. On macOS

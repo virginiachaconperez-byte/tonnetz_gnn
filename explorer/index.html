@@ -3,33 +3,154 @@
 <head>
   <meta charset="utf-8">
   <title>Tonnetz explorer</title>
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#ffffff">
+  <meta name="color-scheme" content="light">
   <style>
     :root {
-      --surface: #191919; --panel: #232323; --text: #e8e8e8; --muted: #a0a0a0; --line: #383838;
-      --fifth: #e76624; --major-third: #00a888; --minor-third: #9887ef;
-      --support: #338ced; --against: #eb6263;
+      --surface: #fafafa; --chrome: #ffffff; --panel: #ffffff; --raised: #f4f4f5; --line: #e4e4e7;
+      --text: #18181b; --text-muted: #52525b; --text-faint: #8b8b94;
+      --fifth: #e0611f; --major-third: #009b7d; --minor-third: #7c6ae6;
+      --support: #2f7fe0; --against: #e0484a; --neutral: #d4d4d8; --current: #f2b84b;
+      --shadow: 0 1px 2px rgba(24, 24, 27, 0.06), 0 4px 12px rgba(24, 24, 27, 0.06);
+      --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
     }
     * { box-sizing: border-box; }
-    body { margin: 0; display: flex; height: 100vh; background: var(--surface); color: var(--text);
-           font: 14px/1.4 system-ui, sans-serif; }
-    #scene { flex: 1; position: relative; }
-    #scene .label { color: var(--text); font-size: 13px; pointer-events: none; text-shadow: 0 0 3px #000; }
-    #scene .triad-label { color: var(--muted); font-size: 10px; }
-    aside { width: 380px; overflow-y: auto; padding: 16px; background: var(--panel); border-left: 1px solid var(--line); }
-    h1 { font-size: 18px; margin: 0 0 4px; }
-    h2 { font-size: 14px; margin: 20px 0 8px; color: var(--muted); font-weight: 600; }
-    p { margin: 4px 0; }
-    .row { display: flex; gap: 8px; align-items: center; margin: 6px 0; flex-wrap: wrap; }
-    button, select, input { font: inherit; color: var(--text); background: #2e2e2e; border: 1px solid var(--line);
-                            border-radius: 4px; padding: 4px 8px; }
-    button:hover { border-color: var(--muted); cursor: pointer; }
-    input[type=range] { flex: 1; padding: 0; }
-    table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
-    td { padding: 2px 4px; border-bottom: 1px solid var(--line); }
-    .swatch { display: inline-block; width: 18px; height: 3px; vertical-align: middle; margin-right: 6px; }
-    .hit { color: var(--support); } .miss { color: var(--against); }
-    .note { color: var(--muted); font-size: 12px; }
+    html { -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%; overscroll-behavior: none; }
+    body {
+      margin: 0; height: 100vh; height: 100dvh; overscroll-behavior: none; overflow: hidden;
+      display: grid; grid-template-columns: minmax(0, 1fr) 360px; grid-template-rows: auto minmax(0, 1fr) auto;
+      grid-template-areas: "top panel" "stage panel" "transport panel";
+      background: var(--surface); color: var(--text);
+      font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
+    }
+    p { margin: 0; }
+    button, select { font: inherit; color: var(--text); background: var(--raised); border: 1px solid var(--line);
+                     border-radius: 6px; padding: 5px 10px; cursor: pointer; }
+    button { touch-action: manipulation; user-select: none; -webkit-user-select: none;
+             transition: transform 160ms var(--ease-out), background-color 150ms ease, border-color 150ms ease; }
+    button:active { transform: scale(0.97); }
+    button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--support); outline-offset: 1px; }
+    input[type=range] { flex: 1; min-width: 0; accent-color: var(--support); }
+    @media (pointer: coarse) { select, input { font-size: 16px; } }
+    @media (hover: hover) and (pointer: fine) {
+      button:hover, select:hover { border-color: #c4c4cc; }
+      .cell:hover { background: #a1a1aa; }
+    }
+    .eyebrow { margin: 0 0 8px; font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase;
+               color: var(--text-faint); }
+    .muted { color: var(--text-muted); font-size: 12px; }
+
+    /* Top bar: what is shown and how. */
+    .top { grid-area: top; display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+           padding: 10px 16px; background: var(--chrome); border-bottom: 1px solid var(--line); }
+    .brand { font-weight: 700; letter-spacing: -0.01em; margin-right: 4px; }
+    .segmented { display: inline-flex; background: var(--raised); border: 1px solid var(--line); border-radius: 7px; padding: 2px; }
+    .segmented button { border: 0; background: transparent; padding: 3px 12px; border-radius: 5px; color: var(--text-muted); }
+    .segmented button[aria-pressed="true"], .segmented button[aria-selected="true"] { background: #ffffff; color: var(--text);
+      box-shadow: 0 1px 2px rgba(24, 24, 27, 0.12); }
+    .legend { display: inline-flex; flex-wrap: wrap; gap: 4px 14px; margin-left: auto; }
+    .legend label { display: inline-flex; align-items: center; gap: 6px; color: var(--text-muted); cursor: pointer;
+                    white-space: nowrap; font-size: 13px; }
+    .legend input { margin: 0; accent-color: #52525b; }
+    .key { display: inline-block; width: 16px; height: 3px; border-radius: 2px; }
+
+    /* Stage: the lattice gets all the room. */
+    .stage { grid-area: stage; position: relative; overflow: hidden; }
+    #scene { position: absolute; inset: 0; }
+    .label { color: var(--text); font-size: 13px; font-weight: 600; pointer-events: none; transition: opacity 120ms ease;
+             text-shadow: 0 0 3px #fff, 0 0 3px #fff, 0 0 3px #fff; }
+    .triad-label { color: #fff; text-shadow: none; font-size: 9px; font-weight: 700; }
+    .triad-label.current { font-size: 11px; }
+    .triad-name { margin-top: -18px; font-size: 11px; color: var(--text-muted); }
+    .triad-name.current { color: var(--text); font-weight: 800; font-size: 13px; }
+    .overlay { position: absolute; pointer-events: none; }
+    .colorbar { left: 16px; bottom: 16px; width: 250px; padding: 10px 12px; border-radius: 8px;
+                background: rgba(255, 255, 255, 0.86); border: 1px solid var(--line); backdrop-filter: blur(8px); box-shadow: var(--shadow); }
+    .colorbar p { margin-bottom: 8px; font-size: 12px; color: var(--text-muted); }
+    .ramp { height: 8px; border-radius: 4px; background: linear-gradient(90deg, var(--against), var(--neutral), var(--support)); }
+    .ends { display: flex; justify-content: space-between; color: var(--text-muted); font-size: 11px; margin-top: 4px; }
+    .hint { right: 16px; bottom: 16px; max-width: 360px; font-size: 12px; color: var(--text-muted); text-align: right; }
+    .fold-bar { top: 14px; left: 50%; transform: translateX(-50%); pointer-events: auto; display: flex; align-items: center; gap: 10px;
+                padding: 6px 12px; border-radius: 8px; background: rgba(255, 255, 255, 0.9); border: 1px solid var(--line);
+                box-shadow: var(--shadow); font-size: 12px; color: var(--text-muted); }
+    .fold-bar[hidden] { display: none; }
+    .fold-bar input { width: 220px; flex: none; }
+    #fold-play { min-width: 74px; }
+    .tooltip { position: absolute; pointer-events: none; background: #fff; box-shadow: var(--shadow); border: 1px solid var(--line); border-radius: 6px;
+               padding: 6px 10px; font-size: 13px; max-width: 260px; visibility: hidden; opacity: 0;
+               transform: scale(0.97); transform-origin: top left;
+               transition: opacity 80ms var(--ease-out), transform 80ms var(--ease-out), visibility 0s 80ms; }
+    /* Fades in once; moving between notes keeps it visible, so later hovers are instant. */
+    .tooltip.visible { visibility: visible; opacity: 1; transform: none;
+                       transition: opacity 125ms var(--ease-out), transform 125ms var(--ease-out); }
+    .tooltip strong { display: block; font-size: 15px; font-variant-numeric: tabular-nums; }
+    .tooltip span { color: var(--text-muted); }
+
+    /* Transport: move through the piece like a player. */
+    .transport { grid-area: transport; display: flex; align-items: center; gap: 10px; padding: 10px 16px;
+                 padding-bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+                 background: var(--chrome); border-top: 1px solid var(--line); }
+    .transport > button { min-width: 36px; }
+    #play { min-width: 72px; }
+    .timeline { flex: 1; min-width: 0; display: flex; gap: 1px; height: 28px; }
+    .cell { flex: 1 1 0; min-width: 0; background: #e4e4e7; border-radius: 1px; cursor: pointer; border: 0; padding: 0; transition: none; }
+    .cell:active { transform: none; }
+    .cell.hit { background: #b4b4bc; }
+    .cell.current { background: var(--text); }
+    .cell:focus-visible { outline: 2px solid var(--support); outline-offset: 1px; }
+    #position { min-width: 64px; text-align: right; font-variant-numeric: tabular-nums; color: var(--text-muted); font-size: 13px; }
+
+    /* Panel: the current chord first, then what the models made of it. */
+    aside { grid-area: panel; display: flex; flex-direction: column; min-height: 0;
+            background: var(--panel); border-left: 1px solid var(--line); }
+    .chord-card { padding: 18px 20px 16px; border-bottom: 1px solid var(--line); }
+    .chord-name { font-size: 30px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.1; min-height: 1.1em; }
+    #chord-label { margin-top: 4px; min-height: 1.45em; }
+    .tabs { margin: 14px 20px 0; align-self: flex-start; }
+    .tab-panel { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain;
+                 padding: 16px 20px calc(20px + env(safe-area-inset-bottom, 0px)); }
+    .tab-panel[hidden] { display: none; }
+    section + section { margin-top: 22px; }
+    #predictions { min-height: 270px; }
+    .model { padding: 10px 12px; border-radius: 8px; background: var(--chrome); border: 1px solid var(--line); }
+    .model + .model { margin-top: 8px; }
+    .model-head { display: flex; justify-content: space-between; color: var(--text-muted); font-size: 12px; margin-bottom: 4px; }
+    .guess { display: grid; grid-template-columns: 104px minmax(0, 1fr) 36px 14px; gap: 8px; align-items: center;
+             font-size: 13px; font-variant-numeric: tabular-nums; }
+    .guess > span:first-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .bar { height: 6px; background: #ededf0; border-radius: 3px; }
+    .bar > div { height: 100%; background: #a1a1aa; border-radius: 3px; }
+    .guess.correct .bar > div { background: var(--support); }
+    .mark { color: var(--text-muted); }
+    .row { display: flex; gap: 8px; align-items: center; margin: 10px 0; }
+    .row > label { min-width: 92px; color: var(--text-muted); font-size: 13px; }
+    .row > span { min-width: 3.2em; text-align: right; font-variant-numeric: tabular-nums; }
+    table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: 13px; margin-top: 8px; }
+    td { padding: 3px 4px; border-bottom: 1px solid var(--line); }
+    td.value { text-align: right; }
+    .dot { display: inline-block; width: 8px; height: 8px; border-radius: 4px; margin-right: 6px; vertical-align: middle; }
+    details summary { cursor: pointer; color: var(--text-muted); margin-top: 10px; font-size: 13px; }
+    .footnote { margin-top: 22px; color: var(--text-faint); font-size: 11px; }
+
+    @media (prefers-reduced-motion: reduce) {
+      button, button:active { transform: none; }
+      .tooltip { transform: none; }
+    }
+    /* Phones: bar, lattice, transport, then the panel scrolls with the page. */
+    @media (max-width: 800px) {
+      body { grid-template-columns: 1fr; grid-template-rows: auto 52dvh auto auto;
+             grid-template-areas: "top" "stage" "transport" "panel"; height: auto; overflow: auto; }
+      .legend { margin-left: 0; }
+      .transport { flex-wrap: wrap; }
+      .timeline { order: 1; flex-basis: 100%; gap: 0; }
+      .cell { box-shadow: inset -1px 0 0 var(--chrome); }
+      .colorbar p { font-size: 11px; }
+      .hint { display: none; }
+      .colorbar { width: 200px; left: 10px; bottom: 10px; }
+      aside { border-left: 0; }
+      .tab-panel { overflow: visible; }
+    }
   </style>
   <script type="importmap">
     { "imports": {
@@ -39,58 +160,85 @@
   </script>
 </head>
 <body>
-  <div id="scene"></div>
+  <header class="top">
+    <span class="brand">Tonnetz explorer</span>
+    <select id="piece" aria-label="Piece"></select>
+    <div class="segmented" role="group" aria-label="View">
+      <button id="view-flat" aria-pressed="true">Flat</button>
+      <button id="view-fold" aria-pressed="false">Fold</button>
+      <button id="view-torus" aria-pressed="false">Torus</button>
+      <button id="view-dual" aria-pressed="false">Dual</button>
+    </div>
+    <div class="legend" role="group" aria-label="Edges shown">
+      <label><input type="checkbox" id="edge-fifth" checked><span class="key" style="background: var(--fifth)"></span>fifth</label>
+      <label><input type="checkbox" id="edge-major-third" checked><span class="key" style="background: var(--major-third)"></span>major third</label>
+      <label><input type="checkbox" id="edge-minor-third" checked><span class="key" style="background: var(--minor-third)"></span>minor third</label>
+      <label><input type="checkbox" id="show-triads" checked><span class="key" style="background: #71717a"></span>triads</label>
+      <label><input type="checkbox" id="show-path" checked><span class="key" style="background: var(--text)"></span>chord path</label>
+    </div>
+  </header>
+
+  <main class="stage">
+    <div id="scene"></div>
+    <div class="overlay colorbar" aria-hidden="true">
+      <p>Note colour and size: how much the earlier notes pushed the model towards its guess</p>
+      <div class="ramp"></div>
+      <div class="ends"><span>against</span><span>0</span><span>favours</span></div>
+    </div>
+    <div class="overlay fold-bar" id="fold-bar" hidden>
+      <button id="fold-play">Fold</button>
+      <span>flat</span><input type="range" id="fold" min="0" max="1000" value="0" aria-label="How far the grid is folded into a torus"><span>torus</span>
+    </div>
+    <p class="overlay hint" id="hint"></p>
+    <div class="tooltip" id="tooltip" aria-hidden="true"></div>
+  </main>
+
+  <footer class="transport">
+    <button id="previous" aria-label="Previous chord">◀</button>
+    <button id="play">Play</button>
+    <button id="next" aria-label="Next chord">▶</button>
+    <div class="timeline" id="timeline" role="group" aria-label="Chords of the piece"></div>
+    <span id="position"></span>
+  </footer>
+
   <aside>
-    <h1>Tonnetz explorer</h1>
-    <p class="note">Drag to turn the torus, scroll to zoom. Click a note or a triad to hear it.</p>
-    <div class="row">
-      <label><input type="checkbox" id="show-notes" checked> notes</label>
-      <label><input type="checkbox" id="show-triads" checked> triads (dual)</label>
+    <div class="chord-card">
+      <p class="eyebrow">The chord that actually came next</p>
+      <p class="chord-name" id="chord"></p>
+      <p class="muted" id="chord-label"></p>
     </div>
-    <p class="note">
-      <span class="swatch" style="background: var(--fifth)"></span>fifth
-      <span class="swatch" style="background: var(--major-third)"></span>major third
-      <span class="swatch" style="background: var(--minor-third)"></span>minor third
-    </p>
+    <div class="segmented tabs" role="tablist" aria-label="Panel">
+      <button role="tab" id="tab-predict" aria-selected="true" aria-controls="panel-predict">Predictions</button>
+      <button role="tab" id="tab-train" aria-selected="false" aria-controls="panel-train">Train</button>
+    </div>
 
-    <h2>Piece</h2>
-    <div class="row">
-      <select id="piece"></select>
-      <button id="play">Play</button>
-      <button id="previous" aria-label="Previous chord">◀</button>
-      <button id="next" aria-label="Next chord">▶</button>
+    <div class="tab-panel" id="panel-predict" role="tabpanel" aria-labelledby="tab-predict">
+      <section>
+        <p class="eyebrow">What each model guessed</p>
+        <div id="predictions"></div>
+      </section>
+      <section>
+        <p class="eyebrow">Colour the lattice by</p>
+        <select id="model" aria-label="Model whose explanation colours the lattice"></select>
+        <details>
+          <summary>Values for every pitch class</summary>
+          <table id="attributions"></table>
+        </details>
+      </section>
+      <p class="footnote">Data: DCML Annotated Mozart Sonatas, CC BY-NC-SA 4.0. Local use only.</p>
     </div>
-    <div class="row"><input type="range" id="position" min="0" value="0" aria-label="Chord position"></div>
-    <p id="chord"></p>
 
-    <h2>Models on this prediction</h2>
-    <div class="row">
-      <label for="model">Explain</label>
-      <select id="model"></select>
+    <div class="tab-panel" id="panel-train" role="tabpanel" aria-labelledby="tab-train" hidden>
+      <section>
+        <p class="eyebrow">Train a chord-transition model</p>
+        <p class="muted">Counts which chord follows which in other movements, leaving out the sonata shown. The Tonnetz
+          prior shares each guess's probability with its P, R and L neighbours.</p>
+        <div class="row"><label for="movements">Movements</label><input type="range" id="movements" min="1" value="51"><span id="movements-value"></span></div>
+        <div class="row"><label for="prior">Tonnetz prior</label><input type="range" id="prior" min="0" max="100" value="0"><span id="prior-value"></span></div>
+        <div class="row"><button id="train">Train</button></div>
+        <table id="training"></table>
+      </section>
     </div>
-    <p class="note">
-      Notes glow <span style="color: var(--support)">blue</span> when they favour the model's prediction and
-      <span style="color: var(--against)">red</span> when they count against it (integrated gradients, summed over
-      the earlier chords).
-    </p>
-    <table id="predictions"></table>
-
-    <h2>Train a chord-transition model here</h2>
-    <p class="note">Counts which chord follows which in the training movements, leaving out the sonata shown.
-      The Tonnetz prior shares each guess's probability with its P, R and L neighbours on the dual Tonnetz.</p>
-    <div class="row">
-      <label for="movements">Movements</label>
-      <input type="range" id="movements" min="1" value="51">
-      <span id="movements-value"></span>
-    </div>
-    <div class="row">
-      <label for="prior">Tonnetz prior</label>
-      <input type="range" id="prior" min="0" max="100" value="0">
-      <span id="prior-value"></span>
-    </div>
-    <div class="row"><button id="train">Train</button></div>
-    <p id="training"></p>
-    <p class="note">Data: DCML Annotated Mozart Sonatas, CC BY-NC-SA 4.0. Local use only.</p>
   </aside>
   <script type="module" src="app.js"></script>
 </body>

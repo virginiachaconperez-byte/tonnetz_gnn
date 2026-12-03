@@ -21,9 +21,11 @@ export function triadPitches(root, kind) {
 }
 
 export function plrNeighbours(root, kind) {
-  return Object.values(PLR).map((offset) => (kind === "M"
-    ? triadKey((root + offset) % 12, "m")
-    : triadKey((root - offset + 12) % 12, "M")));
+  return Object.values(PLR).map((offset) =>
+    kind === "M"
+      ? triadKey((root + offset) % 12, "m")
+      : triadKey((root - offset + 12) % 12, "M"),
+  );
 }
 
 // Spread each chord's probability over itself and its three PLR neighbours.
@@ -36,7 +38,10 @@ export function tonnetzSmoothed(probabilities, classes) {
       smoothed[index] += probabilities[index];
       return;
     }
-    const targets = [index, ...plrNeighbours(Number(root), kind).map((neighbour) => classes.indexOf(neighbour))];
+    const targets = [
+      index,
+      ...plrNeighbours(Number(root), kind).map((neighbour) => classes.indexOf(neighbour)),
+    ];
     for (const target of targets) smoothed[target] += probabilities[index] / targets.length;
   });
   return smoothed;
@@ -46,11 +51,13 @@ export function train(movements, prior, classes) {
   const counts = new Map();
   const overall = new Array(classes.length).fill(0);
   for (const chords of movements) {
-    const sequence = chords.map(([root, type]) => classes.indexOf(triadKey(root, type)))
+    const sequence = chords
+      .map(([root, type]) => classes.indexOf(triadKey(root, type)))
       .filter((value, index, all) => value >= 0 && value !== all[index - 1]);
     sequence.forEach((value, index) => {
       overall[value] += 1;
       if (index === 0) return;
+
       const row = counts.get(sequence[index - 1]) ?? new Array(classes.length).fill(0);
       row[value] += 1;
       counts.set(sequence[index - 1], row);
