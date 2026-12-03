@@ -1,0 +1,38 @@
+# Written by scripts/write_fold_plan.py from data/raw/dcml-distant-listening, subcorpora
+# liszt_pelerinage; reserved test pieces from configs/folds-romantic.toml.
+# 17 usable pieces in 17 works.
+# Excluded: liszt_pelerinage/160.09_Les_Cloches_de_Geneve_(Nocturne): data/raw/dcml-distant-listening/liszt_pelerinage/harmonies/160.09_Les_Cloches_de_Geneve_(Nocturne).harmonies.tsv:43: Chord onset must be nonnegative and duration must be positive
+# Excluded: liszt_pelerinage/161.04_Sonetto_47_del_Petrarca: data/raw/dcml-distant-listening/liszt_pelerinage/harmonies/161.04_Sonetto_47_del_Petrarca.harmonies.tsv:108: Chord onset must be nonnegative and duration must be positive
+dataset_path = "data/raw/dcml-distant-listening"
+chord_types = ["M", "Mm7", "m", "o7", "%7", "mm7", "o", "Ger", "MM7", "+", "Fr", "mM7", "It", "+7"]
+test_pieces = [
+    "liszt_pelerinage/160.02_Au_Lac_de_Wallenstadt",
+    "liszt_pelerinage/160.08_Le_Mal_du_Pays_(Heimweh)",
+    "liszt_pelerinage/161.07_Apres_une_lecture_du_Dante",
+    "liszt_pelerinage/160.07_Eglogue",
+    "liszt_pelerinage/162.01_Gondoliera",
+]
+folds = [
+[
+    "liszt_pelerinage/160.01_Chapelle_de_Guillaume_Tell",
+    "liszt_pelerinage/161.01_Sposalizio",
+    "liszt_pelerinage/162.02_Canzone",
+],
+[
+    "liszt_pelerinage/160.03_Pastorale",
+    "liszt_pelerinage/161.02_Il_Pensieroso",
+    "liszt_pelerinage/162.03_Tarantella_da_Guillaume_Louis_Cottrau._Presto_e_canzone_napolitana",
+],
+[
+    "liszt_pelerinage/160.04_Au_Bord_dUne_Source",
+    "liszt_pelerinage/161.03_Canzonetta_del_Salvator_Rosa",
+],
+[
+    "liszt_pelerinage/160.05_Orage",
+    "liszt_pelerinage/161.05_Sonetto_104_del_Petrarca",
+],
+[
+    "liszt_pelerinage/160.06_Vallee_dObermann",
+    "liszt_pelerinage/161.06_Sonetto_123_del_Petrarca",
+],
+]
