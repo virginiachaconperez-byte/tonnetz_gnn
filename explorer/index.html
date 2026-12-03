@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Tonnetz explorer</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <style>
+    :root {
+      --surface: #191919; --panel: #232323; --text: #e8e8e8; --muted: #a0a0a0; --line: #383838;
+      --fifth: #e76624; --major-third: #00a888; --minor-third: #9887ef;
+      --support: #338ced; --against: #eb6263;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; display: flex; height: 100vh; background: var(--surface); color: var(--text);
+           font: 14px/1.4 system-ui, sans-serif; }
+    #scene { flex: 1; position: relative; }
+    #scene .label { color: var(--text); font-size: 13px; pointer-events: none; text-shadow: 0 0 3px #000; }
+    #scene .triad-label { color: var(--muted); font-size: 10px; }
+    aside { width: 380px; overflow-y: auto; padding: 16px; background: var(--panel); border-left: 1px solid var(--line); }
+    h1 { font-size: 18px; margin: 0 0 4px; }
+    h2 { font-size: 14px; margin: 20px 0 8px; color: var(--muted); font-weight: 600; }
+    p { margin: 4px 0; }
+    .row { display: flex; gap: 8px; align-items: center; margin: 6px 0; flex-wrap: wrap; }
+    button, select, input { font: inherit; color: var(--text); background: #2e2e2e; border: 1px solid var(--line);
+                            border-radius: 4px; padding: 4px 8px; }
+    button:hover { border-color: var(--muted); cursor: pointer; }
+    input[type=range] { flex: 1; padding: 0; }
+    table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+    td { padding: 2px 4px; border-bottom: 1px solid var(--line); }
+    .swatch { display: inline-block; width: 18px; height: 3px; vertical-align: middle; margin-right: 6px; }
+    .hit { color: var(--support); } .miss { color: var(--against); }
+    .note { color: var(--muted); font-size: 12px; }
+  </style>
+  <script type="importmap">
+    { "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+    } }
+  </script>
+</head>
+<body>
+  <div id="scene"></div>
+  <aside>
+    <h1>Tonnetz explorer</h1>
+    <p class="note">Drag to turn the torus, scroll to zoom. Click a note or a triad to hear it.</p>
+    <div class="row">
+      <label><input type="checkbox" id="show-notes" checked> notes</label>
+      <label><input type="checkbox" id="show-triads" checked> triads (dual)</label>
+    </div>
+    <p class="note">
+      <span class="swatch" style="background: var(--fifth)"></span>fifth
+      <span class="swatch" style="background: var(--major-third)"></span>major third
+      <span class="swatch" style="background: var(--minor-third)"></span>minor third
+    </p>
+
+    <h2>Piece</h2>
+    <div class="row">
+      <select id="piece"></select>
+      <button id="play">Play</button>
+      <button id="previous" aria-label="Previous chord">◀</button>
+      <button id="next" aria-label="Next chord">▶</button>
+    </div>
+    <div class="row"><input type="range" id="position" min="0" value="0" aria-label="Chord position"></div>
+    <p id="chord"></p>
+
+    <h2>Models on this prediction</h2>
+    <div class="row">
+      <label for="model">Explain</label>
+      <select id="model"></select>
+    </div>
+    <p class="note">
+      Notes glow <span style="color: var(--support)">blue</span> when they favour the model's prediction and
+      <span style="color: var(--against)">red</span> when they count against it (integrated gradients, summed over
+      the earlier chords).
+    </p>
+    <table id="predictions"></table>
+
+    <h2>Train a chord-transition model here</h2>
+    <p class="note">Counts which chord follows which in the training movements, leaving out the sonata shown.
+      The Tonnetz prior shares each guess's probability with its P, R and L neighbours on the dual Tonnetz.</p>
+    <div class="row">
+      <label for="movements">Movements</label>
+      <input type="range" id="movements" min="1" value="51">
+      <span id="movements-value"></span>
+    </div>
+    <div class="row">
+      <label for="prior">Tonnetz prior</label>
+      <input type="range" id="prior" min="0" max="100" value="0">
+      <span id="prior-value"></span>
+    </div>
+    <div class="row"><button id="train">Train</button></div>
+    <p id="training"></p>
+    <p class="note">Data: DCML Annotated Mozart Sonatas, CC BY-NC-SA 4.0. Local use only.</p>
+  </aside>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
