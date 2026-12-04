@@ -64,7 +64,9 @@ def _legend(left: float) -> list[str]:
         corner = f"({left:.3f},{index * step:.3f}) rectangle ({left + 0.2:.3f},{(index + 1) * step:.3f})"
         lines.append(f"\\fill[gate{index}] {corner};")
     for value in (0, 0.5, 1):
-        lines.append(_label(left + 0.22, value * height, f"{value:g}", "font=\\tiny, anchor=west"))
+        decimal_comma = f"{value:g}".replace(".", "{,}")
+        middle = (_ramp_index(value) + 0.5) * step  # centre of the cell that shows this gate
+        lines.append(_label(left + 0.22, middle, decimal_comma, "font=\\tiny, anchor=west"))
     return lines
 
 

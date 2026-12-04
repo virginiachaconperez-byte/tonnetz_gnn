@@ -44,6 +44,8 @@ import statistics
 import torch
 from torch.nn import functional
 
+# shortcut: private helper of scripts/recognition.py (needs scripts/ on the path);
+# move it to tonnetz_gnn.data.recognition once the parallel branches are merged.
 from recognition import _examples as recognition_examples
 from tonnetz_gnn.artifacts import save_json
 from tonnetz_gnn.cli import error_message
@@ -75,22 +77,14 @@ CORPORA = {
 TASKS = ("recognition", "next-chord")
 
 
-def _corpus(plan, configs: Path) -> str:
-    """The plan's corpus folder, or the Mozart one of configs/equivariant.toml."""
-    if plan.dataset_path is not None:
-        return plan.dataset_path
-    return load_baseline_config(configs / "equivariant.toml").dataset_path
-
-
-def _recognition_folds(plan, configs: Path) -> list[tuple]:
-    corpus = Path(_corpus(plan, configs))
+def _recognition_folds(plan, base: BaselineConfig) -> list[tuple]:
+    corpus = Path(plan.dataset_path or base.dataset_path)
     folds = [recognition_examples(corpus, pieces, plan.chord_types) for pieces in plan.folds]
     return [((fold["nodes"],), fold["targets"]) for fold in folds]
 
 
-def _next_chord_folds(plan, configs: Path) -> list[tuple]:
-    base = load_baseline_config(configs / "equivariant.toml").model_dump()
-    base["dataset_path"] = _corpus(plan, configs)
+def _next_chord_folds(plan, base: BaselineConfig) -> list[tuple]:
+    base = {**base.model_dump(), "dataset_path": plan.dataset_path or base.dataset_path}
     prepared = {
         piece: prepare_piece(Path(base["dataset_path"]), piece, base["context_length"], "chords")
         for fold in plan.folds for piece in fold
@@ -157,6 +151,8 @@ def _fit(job: dict, seed: int) -> dict:
         if loss < best_loss:
             best_loss, best, best_epoch = loss, deepcopy(network.state_dict()), epoch
 
+    if best is None:
+        raise ValueError(f"No finite validation loss: {job['task']} {job['corpus']} seed {seed}")
     network.load_state_dict(best)
     network.eval()
     inputs, targets = job["validation"]
@@ -237,7 +233,7 @@ FOLD_LOADERS = {
 def _corpus_jobs(task: str, name: str, args, base: BaselineConfig) -> list[dict]:
     """One job per penalty and held-out fold; each job trains every seed."""
     plan = load_fold_plan(args.configs / f"{CORPORA[name]}.toml")
-    folds = FOLD_LOADERS[task](plan, args.configs)
+    folds = FOLD_LOADERS[task](plan, base)
     splits = [
         (_join([fold for index, fold in enumerate(folds) if index != held]), folds[held])
         for held in range(len(folds))
@@ -294,12 +290,16 @@ def main() -> None:
     args = parser.parse_args()
 
     try:
+        corpora, tasks = args.corpora.split(","), args.tasks.split(",")
+        unknown = set(corpora) - set(CORPORA) | set(tasks) - set(TASKS)
+        if unknown:
+            raise ValueError(f"Unknown corpora or tasks: {', '.join(sorted(unknown))}")
         args.output.mkdir(parents=True, exist_ok=False)
         base = load_baseline_config(args.configs / "equivariant.toml")
         jobs = [
             job
-            for task in args.tasks.split(",")
-            for name in args.corpora.split(",")
+            for task in tasks
+            for name in corpora
             for job in _corpus_jobs(task, name, args, base)
         ]
         with ProcessPoolExecutor(max_workers=args.jobs) as pool:

@@ -7,8 +7,9 @@ a direction the model does not need closes.
 
 A gate multiplied by free weights could shrink while the weights grow, which
 would dodge the penalty without changing the model. So every self and step
-weight matrix keeps a fixed size: the gate alone sets how strongly a
-direction speaks, relative to the pitch class itself.
+weight matrix keeps a fixed size. A matrix can still concentrate its weight
+on a few hidden units, so a gate's size is comparable only up to a factor of
+at most the square root of the layer width.
 """
 
 import math

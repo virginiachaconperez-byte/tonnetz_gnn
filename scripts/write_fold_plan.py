@@ -13,6 +13,7 @@ listed from most to least frequent.
 
 import argparse
 from collections import Counter
+import json
 from pathlib import Path
 import tomllib
 
@@ -21,7 +22,6 @@ from pydantic import TypeAdapter
 from tonnetz_gnn.artifacts import save_text
 from tonnetz_gnn.cli import error_message
 from tonnetz_gnn.config import FoldPlan, Piece, load_fold_plan
-from tonnetz_gnn.data.harmonies import load_harmonies
 from tonnetz_gnn.data.notes import load_notes
 from tonnetz_gnn.data.preparation import prepare_piece, table_path
 
@@ -35,13 +35,14 @@ def _work(piece: str) -> str:
     return f"{folder}/{stem}"
 
 
-def _check(corpus: Path, piece: str) -> list:
-    """The piece's chords; raises ValueError or OSError for an unusable piece."""
+def _check(corpus: Path, piece: str) -> list[dict]:
+    """The piece's chord records; raises ValueError or OSError for an unusable piece."""
     TypeAdapter(Piece).validate_python(piece)
     load_notes(table_path(corpus, "notes", piece))
-    if not prepare_piece(corpus, piece, CONTEXT, "chords")["examples"]:
+    prepared = prepare_piece(corpus, piece, CONTEXT, "chords")
+    if not prepared["examples"]:
         raise ValueError("no next-chord examples")
-    return load_harmonies(table_path(corpus, "harmonies", piece))
+    return prepared["harmonies"]
 
 
 def _scan(corpus: Path, subcorpora: list[str]) -> tuple[list[str], list[str], Counter]:
@@ -60,7 +61,7 @@ def _scan(corpus: Path, subcorpora: list[str]) -> tuple[list[str], list[str], Co
             rejected.append(f"{piece}: {' '.join(error_message(error).split())}")
             continue
         usable.append(piece)
-        types.update(harmony.chord_type for harmony in harmonies)
+        types.update(harmony["chord_type"] for harmony in harmonies)
     return usable, rejected, types
 
 
@@ -77,7 +78,11 @@ def main() -> None:
     args = parser.parse_args()
     try:
         reserved = set(load_fold_plan(args.reserve).test_pieces) if args.reserve else set()
-        usable, rejected, types = _scan(args.corpus, args.subcorpora.split(","))
+        subcorpora = args.subcorpora.split(",")
+        usable, rejected, types = _scan(args.corpus, subcorpora)
+        lost = [p for p in reserved if p.split("/")[0] in subcorpora and p not in usable]
+        if lost:
+            raise ValueError(f"Reserved test pieces missing or unusable: {', '.join(lost)}")
         held = {_work(piece) for piece in usable if piece in reserved}
         works = sorted({_work(piece) for piece in usable} - held)
         group_of = {work: index % GROUPS for index, work in enumerate(works)}
@@ -88,7 +93,7 @@ def main() -> None:
             f"# {args.subcorpora}; reserved test pieces from {args.reserve}.",
             f"# {len(usable)} usable pieces in {len(works) + len(held)} works.",
             *(f"# Excluded: {reason}" for reason in rejected),
-            f'dataset_path = "{args.corpus}"',
+            f"dataset_path = {json.dumps(str(args.corpus))}",  # a JSON string is a valid TOML string
             "chord_types = [" + ", ".join(f'"{kind}"' for kind, _ in types.most_common()) + "]",
             f"test_pieces = {_toml_list(test)}",
             "folds = [\n" + "".join(f"{_toml_list(group)},\n" for group in groups[:-1]) + "]",

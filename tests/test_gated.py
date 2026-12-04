@@ -1,5 +1,7 @@
-"""Transposition equivariance and closed gates in the learned-step models."""
+"""Transposition equivariance and closed gates in the learned-step models, and fold-plan works."""
 
+import importlib.util
+from pathlib import Path
 import unittest
 
 import torch
@@ -46,6 +48,16 @@ class GatedModelTests(unittest.TestCase):
         recognizer.gates.data.fill_(-1)
         recognizer.clamp_gates()
         self.assertEqual(recognizer.gate_penalty().item(), 0)
+
+    def test_fold_plan_works(self):
+        # Movements must share a work, or one suite could sit in training and validation.
+        path = Path(__file__).parents[1] / "scripts/write_fold_plan.py"
+        spec = importlib.util.spec_from_file_location("write_fold_plan", path)
+        script = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(script)
+        self.assertEqual(script._work("bach_solo/BWV1001_01_Adagio"), "bach_solo/BWV1001")
+        self.assertEqual(script._work("chopin_mazurkas/BI16-1"), "chopin_mazurkas/BI16")
+        self.assertEqual(script._work("grieg_lyric_pieces/op12n02"), "grieg_lyric_pieces/op12n02")
 
 
 if __name__ == "__main__":
